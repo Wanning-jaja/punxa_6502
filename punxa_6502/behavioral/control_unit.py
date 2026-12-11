@@ -130,13 +130,17 @@ Deviations from ControlUnit6502Algorithmic:
     saved in MBR (transferA_to_MBR(), fetchMAR_A(), shift, storeA(),
     transferMBR_to_A()), with clearC() before the shift in LSR. The stack is
     not accessed, and the cycles differ from the algorithmic CU.
-  * the instruction trace is printed by @py4hw.do_not_synthesize functions,
-    which are not transpiled
+  * the instruction trace is printed by the @py4hw.do_not_synthesize trace*
+    methods at the end of the class, which are not transpiled
 
 Rules imposed by the py4hw transpiler (verified on py4hw 03bc66a):
   * all the logic is inside clock(): no helper-method calls, no while/for;
-    nested functions decorated with @py4hw.do_not_synthesize are simulation
-    only and are left out of the generated Verilog
+    methods and nested functions decorated with @py4hw.do_not_synthesize are
+    simulation only: their definitions and the statements that call them are
+    left out of the generated Verilog (only a comment remains), and they can
+    not be called inside an expression
+  * every attribute assigned in __init__ becomes a Verilog variable, so
+    simulation-only state is created in the do_not_synthesize methods
   * wires are accessed as self.status['name'].get() and
     self.control['name'].prepare(v) (a port is added for every key)
   * constants are module-level ints, or opcodes from instruction_decode,
@@ -783,15 +787,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_sel_memory = self.MEM_PC
                     self.state = self.S_FETCH0
                 case self.S_FETCH0:
-                    @py4hw.do_not_synthesize
-                    def debug_fetch():
-                        pc = self.parent.children['datapath']._wires['q_PC'].get()
-                        if pc in self.parent.inv_symbols.keys():
-                            print('{}:'.format(self.parent.inv_symbols[pc]))
-                        print(f'{pc:04X} - ', end='')
-                    
-                    debug_fetch()
-                    
+                    self.traceFetch()
+
                     # address = PC, start memory read; alu_op is kept (JMP ind)
                     v_alu_op = self.control['alu_op'].get()
                     v_sel_memory = self.MEM_PC
@@ -818,12 +815,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 # ======== decode: first cycle of each instruction ================
                 case self.S_DECODE:
                     ir = self.status['q_IR'].get()
-                    @py4hw.do_not_synthesize
-                    def debug_decode():
-                        print(f'{ir:02X} ', end='')
+                    self.traceDecode()
 
-                    debug_decode()
-                    
                     if (ir == self.OPCODE_NOP or ir == self.OPCODE_BRK or is_transfer or is_branch
                             or m_imm or m_zpage or m_abs):
                         # instructions starting with incPC(): PC_lo = PC_lo + 1
@@ -973,6 +966,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     else:
                         # unknown (illegal) opcode
                         self.state = self.S_HALT
+                        self.traceHalt()
 
                 # ======== incPC(), shared, returns to ret_state ==================
                 case self.S_PC_INC:
@@ -1156,6 +1150,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_MBR = 1
                     self.state = self.S_OPR3
                 case self.S_OPR3:
+                    self.traceOperand()
                     v_sel_databus = self.DATA_ALU
                     if is_branch:
                         self.ret_state = self.S_BR_TEST
@@ -1267,6 +1262,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_e_MAR_lo = 1
                     self.state = self.S_ADL3
                 case self.S_ADL3:
+                    self.traceOperand()
                     v_sel_databus = self.DATA_ALU
                     if m_zpx or m_zpy or m_indx:
                         # zero page indexed: addX_to_MAR() / addY_to_MAR()
@@ -1298,6 +1294,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.state = self.S_ADH3
                 
                 case self.S_ADH3:
+                    self.traceOperand()
                     v_sel_databus = self.DATA_ALU
                     if ir == self.OPCODE_JMP_ABS:
                         self.state = self.S_JMP0
@@ -1400,6 +1397,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_MBR = 1
                     self.state = self.S_ZPR3
                 case self.S_ZPR3:
+                    self.traceRead(1, m_indx or m_indy)
                     v_sel_databus = self.DATA_ALU
                     if m_indx or m_indy:
                         self.state = self.S_IND0
@@ -1435,6 +1433,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_alu_sel_MBR = 1
                     self.state = self.S_ST1
                 case self.S_ST1:
+                    self.traceWrite(m_zpage and not (m_indx or m_indy), is_sta or is_shift, is_stx, is_sty)
                     v_sel_memory = self.MEM_PC
                     if ir == self.OPCODE_INC_ABS:
                         # PC was already incremented before the read
@@ -1478,6 +1477,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_MBR = 1
                     self.state = self.S_LDM3
                 case self.S_LDM3:
+                    self.traceRead(0, m_pcind)
                     # mem_read = 0 (default) also after fetchMAR_A()
                     v_sel_memory = self.MEM_PC
                     v_sel_databus = self.DATA_ALU
@@ -1744,6 +1744,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         # not taken: this is the retire cycle
                         self.retired += 1
                         self.state = self.S_FETCH0
+                        self.traceRetire(taken)
 
                 # ======== save / restore A (branches, CPX, CPY, shifts) ==========
                 # MAR_lo is used, except when it holds the operand address: zero
@@ -1899,43 +1900,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_alu_op = self.control['alu_op'].get()
                     self.retired += 1
                     self.state = self.S_FETCH0
-                    
-                    @py4hw.do_not_synthesize
-                    def debug_retire():
-                        if (is_lda):
-                            a = self.parent.children['datapath']._wires['q_A'].get()
-                            n = self.status['q_N'].get()
-                            z = self.status['q_Z'].get()
-                            print(f'\t\tLDA #{a:02X}\t\t--> A={a:02X} N={n} Z={z}')
-                        elif (is_ldx):
-                            x = self.parent.children['datapath']._wires['q_X'].get()
-                            n = self.status['q_N'].get()
-                            z = self.status['q_Z'].get()
-                            print(f'\t\tLDX #{x:02X}\t\t--> X={x:02X} N={n} Z={z}')
-                        elif (is_sta):
-                            mar = self.parent.children['datapath']._wires['q_MAR'].get()
-                            a = self.parent.children['datapath']._wires['q_A'].get()
-                            print(f'\tSTA ${mar:04X} \t-->[{mar:04X}]={a:02X}')
-                        elif (is_transfer):
-                            if (ir == self.OPCODE_TXS):
-                                s = self.parent.children['datapath']._wires['q_SP'].get()
-                                print(f'\t\tTXS\t\t--> SP={s:02X}')
-                        elif (ir == self.OPCODE_CLC):
-                            c = self.status['q_C'].get()
-                            print(f'\t\tCLC \t\t--> (C={c})' )
-                        elif (ir == self.OPCODE_CLD):
-                            c = self.status['q_C'].get()
-                            print(f'\t\tCLD \t\t--> (C={c})' )
-                        elif (ir == self.OPCODE_JSR_ABS):
-                            pc = self.parent.children['datapath']._wires['q_PC'].get()
-                            sp = self.parent.children['datapath']._wires['q_SP'].get()
-                            print(f'\tJSR ${pc:04X}\t\t--> PC={pc:04X} SP={sp:02X}')
-                        elif (ir == self.OPCODE_RTS):
-                            pc = self.parent.children['datapath']._wires['q_PC'].get()
-                            sp = self.parent.children['datapath']._wires['q_SP'].get()
-                            print(f'\tRTS\t\t--> PC={pc:04X} SP={sp:02X}')
-                        
-                    debug_retire()
+                    # a branch only reaches S_RETIRE when it is taken
+                    self.traceRetire(is_branch)
                 case _:
                     # S_HALT (and any unused encoding): stay, all controls 0
                     # except sel_memory, which keeps its value
@@ -1982,3 +1948,194 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.control['d_D'].prepare(v_d_D)
         self.control['d_I'].prepare(v_d_I)
         self.control['d_V'].prepare(v_d_V)
+
+    # ---------------- instruction trace (simulation only) --------------------
+    # One line per instruction, printed in pieces as the FSM advances:
+    #
+    #     PC   - IR B1 B2  MNEMONIC operand   --> memory  registers/flags
+    #     0429 - B1 26     LDA ($26),Y        --> [0EA6]=3F A=3F N=0 Z=0
+    #
+    # traceFetch (S_FETCH0) prints the PC, traceDecode (S_DECODE) the opcode,
+    # traceHalt (S_DECODE, illegal opcode) ends the line of an instruction
+    # that goes to S_HALT, traceOperand (S_OPR3, S_ADL3, S_ADH3) prints every
+    # operand byte, and traceRetire (S_RETIRE, or S_BR_TEST for a branch not
+    # taken) the rest. traceRead (S_ZPR3, S_LDM3) and traceWrite (S_ST1)
+    # record the data access. A byte read from memory is on the databus in the
+    # cycle after the one that selects DATA_MEM (S_xxx3), one cycle before it
+    # is in the destination register. All the registers are final in the
+    # retire cycle.
+    #
+    # The execution decisions (which access is a pointer, which address and
+    # register a store uses, whether a branch is taken) are made by clock()
+    # and passed as arguments, written with the same conditions clock() uses.
+    # These methods only record and format.
+    #
+    # These methods are only called as statements from clock(), and the
+    # transpiler removes those calls together with their arguments. Arguments
+    # must be expressions of existing variables: a variable assigned only to
+    # be passed here would remain in the Verilog. The trace state is created
+    # here, not in __init__, because __init__ attributes become Verilog
+    # variables.
+
+    @py4hw.do_not_synthesize
+    def traceGet(self, name):
+        return self.parent.children['datapath']._wires[name].get()
+
+    @py4hw.do_not_synthesize
+    def traceFetch(self):
+        pc = self.traceGet('q_PC')
+        t = getattr(self, '_trace', None)
+        if t is not None and t['open']:
+            print()     # previous line not finished (reset in the middle)
+        self._trace = {'pc': pc, 'bytes': [], 'read': None, 'write': None, 'open': True}
+        if pc in self.parent.inv_symbols.keys():
+            print('{}:'.format(self.parent.inv_symbols[pc]))
+        print(f'{pc:04X} - ', end='')
+
+    @py4hw.do_not_synthesize
+    def traceDecode(self):
+        ir = self.status['q_IR'].get()
+        print(f'{ir:02X} ', end='')
+
+    @py4hw.do_not_synthesize
+    def traceHalt(self):
+        # S_DECODE sends an illegal opcode to S_HALT, which never retires
+        self._trace['open'] = False
+        print(' ' * 7 + f'{"???":<16}--> illegal opcode, CPU halted')
+
+    @py4hw.do_not_synthesize
+    def traceOperand(self):
+        b = self.traceGet('databus')
+        self._trace['bytes'].append(b)
+        print(f'{b:02X} ', end='')
+
+    @py4hw.do_not_synthesize
+    def traceRead(self, zero_page, pointer):
+        # zero_page: read at 00:MAR_lo (S_ZPR3), otherwise at MAR (S_LDM3)
+        # pointer: the byte read is a pointer or PC byte, not the operand
+        if pointer:
+            return
+        ea = self.traceGet('q_MAR_lo') if zero_page else self.traceGet('q_MAR')
+        self._trace['read'] = (ea, self.traceGet('databus'))
+
+    @py4hw.do_not_synthesize
+    def traceWrite(self, zero_page, src_a, src_x, src_y):
+        # S_ST1, the write cycle; the address and the source
+        # register are the ones S_ST0 selected (zero_page: 00:MAR_lo,
+        # otherwise MAR; src_a/src_x/src_y: A/X/Y, otherwise MBR)
+        ea = self.traceGet('q_MAR_lo') if zero_page else self.traceGet('q_MAR')
+        if src_a:
+            src = 'q_A'
+        elif src_x:
+            src = 'q_X'
+        elif src_y:
+            src = 'q_Y'
+        else:
+            src = 'q_MBR'
+        self._trace['write'] = (ea, self.traceGet(src))
+
+    @py4hw.do_not_synthesize
+    def traceOperandText(self, mode):
+        t = self._trace
+        b = t['bytes'] + [None, None]
+        h = lambda v: '??' if v is None else f'{v:02X}'
+        if mode == id.ADDRESSING_IMPLIED:
+            return ''
+        if mode == id.ADDRESSING_ACCUMULATOR:
+            return 'A'
+        if mode == id.ADDRESSING_IMMEDIATE:
+            return f'#{h(b[0])}'
+        if mode == id.ADDRESSING_RELATIVE:
+            if b[0] is None:
+                return '$????'
+            off = b[0] - 256 if b[0] & 0x80 else b[0]
+            return f'${(t["pc"] + 2 + off) & 0xFFFF:04X}'
+        zp = f'${h(b[0])}'
+        abs_ = f'${h(b[1])}{h(b[0])}'
+        return {id.ADDRESSING_ZEROPAGE: zp,
+                id.ADDRESSING_ZEROPAGEX: zp + ',X',
+                id.ADDRESSING_ZEROPAGEY: zp + ',Y',
+                id.ADDRESSING_ABSOLUTE: abs_,
+                id.ADDRESSING_ABSOLUTEX: abs_ + ',X',
+                id.ADDRESSING_ABSOLUTEY: abs_ + ',Y',
+                id.ADDRESSING_INDIRECT: f'({abs_})',
+                id.ADDRESSING_INDIRECTX: f'({zp},X)',
+                id.ADDRESSING_INDIRECTY: f'({zp}),Y'}.get(mode, '?')
+
+    @py4hw.do_not_synthesize
+    def traceRetire(self, branch_taken):
+        # branch_taken: for a branch, whether clock() took it (ignored for
+        # any other instruction)
+        t = getattr(self, '_trace', None)
+        if t is None or not t['open']:
+            return
+        t['open'] = False
+        ir = self.status['q_IR'].get()
+        mnemonic, mode = id.ins_to_str(ir)
+        r = self.traceGet
+        f = lambda name: self.status['q_' + name].get()
+        reg = lambda name: f'{name}={r("q_" + name):02X}'
+        flags = lambda names: ' '.join(f'{n}={f(n)}' for n in names)
+        pc = f'PC={r("q_PC"):04X}'
+        sp = reg('SP')
+
+        res = []
+        rd, wr = t['read'], t['write']
+        if rd is not None and wr is not None:
+            res.append(f'[{wr[0]:04X}]={rd[1]:02X}->{wr[1]:02X}')    # INC, DEC, shifts
+        elif wr is not None:
+            res.append(f'[{wr[0]:04X}]={wr[1]:02X}')                 # stores
+        elif rd is not None:
+            res.append(f'[{rd[0]:04X}]={rd[1]:02X}')                 # reads
+
+        target = {'LDA': 'A', 'LDX': 'X', 'LDY': 'Y', 'AND': 'A', 'ORA': 'A', 'EOR': 'A',
+                  'TAX': 'X', 'TAY': 'Y', 'TXA': 'A', 'TYA': 'A', 'TSX': 'X',
+                  'INX': 'X', 'INY': 'Y', 'DEX': 'X', 'DEY': 'Y'}
+        compared = {'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}
+        branch = {'BCC': 'C', 'BCS': 'C', 'BNE': 'Z', 'BEQ': 'Z',
+                  'BPL': 'N', 'BMI': 'N', 'BVC': 'V', 'BVS': 'V'}    # flag tested
+        flag = {'CLC': 'C', 'SEC': 'C', 'CLD': 'D', 'SED': 'D',
+                'CLI': 'I', 'SEI': 'I', 'CLV': 'V'}
+        if mnemonic in target:
+            res += [reg(target[mnemonic]), flags('NZ')]
+        elif mnemonic in ('ADC', 'SBC'):
+            res += [reg('A'), flags('NVZC')]
+        elif mnemonic in compared:
+            res += [reg(compared[mnemonic]), flags('NZC')]
+        elif mnemonic == 'BIT':
+            res += [reg('A'), flags('NVZ')]
+        elif mnemonic in ('INC', 'DEC'):
+            res.append(flags('NZ'))
+        elif mnemonic in ('ASL', 'LSR', 'ROL', 'ROR'):
+            if mode == id.ADDRESSING_ACCUMULATOR:
+                res.append(reg('A'))
+            res.append(flags('NZC'))
+        elif mnemonic in branch:
+            n = branch[mnemonic]
+            taken = 'taken' if branch_taken else 'not taken'
+            res.append(f'{n}={f(n)} {taken} {pc}')
+        elif mnemonic in flag:
+            res.append(flags(flag[mnemonic]))
+        elif mnemonic == 'TXS':
+            res.append(sp)
+        elif mnemonic in ('PHA', 'PHP'):
+            # pushed at 01:(SP+1); PHP pushes P with B and bit 5 set (= q_P)
+            v = r('q_A') if mnemonic == 'PHA' else r('q_P')
+            res += [f'[{0x100 + ((r("q_SP") + 1) & 0xFF):04X}]={v:02X}', sp]
+        elif mnemonic == 'PLA':
+            res += [f'[{0x100 + r("q_SP"):04X}]={r("q_A"):02X}', reg('A'), flags('NZ'), sp]
+        elif mnemonic == 'PLP':
+            res += [flags('NVDIZC'), sp]
+        elif mnemonic in ('JMP', 'JSR', 'RTS'):
+            res += [pc] + ([sp] if mnemonic != 'JMP' else [])
+        elif mnemonic == 'BRK':
+            res += [pc, sp, flags('I')]
+        elif mnemonic == 'RTI':
+            res += [pc, sp, flags('NVDIZC')]
+
+        pad = ' ' * (3 * (2 - len(t['bytes'])))
+        text = f'{mnemonic} {self.traceOperandText(mode)}'.rstrip()
+        line = f'{pad} {text:<16}'
+        if res:
+            line += '--> ' + ' '.join(res)
+        print(line.rstrip())
