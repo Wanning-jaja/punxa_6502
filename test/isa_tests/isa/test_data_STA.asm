@@ -1,8 +1,10 @@
 ; Original NMOS 6502 STA: seven addressing modes, ten core scenarios.
 ; Reference: SY6500/MCS6500 Programming Manual, section 2.1.2.
-; PHP precedes all checking. N/Z are deliberately unrelated to stored A.
+; SFX_CHECK (N/Z by branches, then the stack slot) precedes the PHP; the PHP
+; precedes all other checking. N/Z are deliberately unrelated to stored A.
 ; I and V are checked at their reset value (0); C/D/N/Z vary across cases.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p
 .segment "CODE"
@@ -19,12 +21,13 @@ ok:
 .endmacro
 
 .macro CHECK_STA target, value, flags, guard
+    SFX_CHECK $01FF, flags
     php
     sta saved_a
     pla
     sta saved_p
     and #$CF ; N V D I Z C; exclude PHP's B/unused representation
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda saved_a
     CHECK_A value
     lda target

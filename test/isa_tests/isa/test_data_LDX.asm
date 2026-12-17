@@ -2,6 +2,7 @@
 ; Expected behavior: SY6500/MCS6500 Programming Manual, section 7.0.
 ; Each scenario changes X and checks N/Z before any comparison can clobber them.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, actual_x, saved_p, check_stage
 .segment "CODE"
@@ -18,10 +19,12 @@ check_stage = $2012 ; 0=not checking/done, 1=flags, 2=X value
 ok:
 .endmacro
 
-; STX absolute does not change flags. Capture P before PLA/AND/CMP or LDA
-; can change live N/Z. Do not use TXA or CPX before the status snapshot.
+; STX absolute does not change flags. SFX_CHECK checks N/Z by branches first;
+; its DEC leaves N=0/Z=1, so the masked P snapshot then compares against $02.
+; Do not use TXA or CPX before the status snapshot.
 ; The original P byte and X value remain available for failure diagnosis.
 .macro CHECK_LDX expected, flags
+    SFX_CHECK $01FF, flags
     stx actual_x
     php
     pla
@@ -31,7 +34,7 @@ ok:
     sta check_stage
     lda saved_p
     and #$82
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
 
     lda #2
     sta check_stage

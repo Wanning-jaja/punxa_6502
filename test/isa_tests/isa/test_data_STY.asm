@@ -1,6 +1,7 @@
 ; NMOS 6502 STY: zp, zp,X and absolute; source Y and flags are unchanged.
 ; ATmega STS/STD: read-back, source/flags preservation and address guards.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -54,8 +55,9 @@ ok:
 .endmacro
 
 .macro CHECK_STY target, left, right, wrong, value, index_x, flags
+    SFX_CHECK $01FF, flags
     sta saved_a
-    php ; capture unchanged target status before register-transfer helpers
+    php ; capture status before register-transfer helpers (N/Z checked by SFX_CHECK)
     tya ; do not verify STY by storing Y with another STY
     sta saved_y
     txa
@@ -68,7 +70,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #2
     sta check_stage
     lda saved_y

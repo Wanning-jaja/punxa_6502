@@ -2,6 +2,7 @@
 ; Eight modes; fixed XOR results (never computed with EOR) and full status byte.
 ; Structure follows test_logic_ORA.asm; ATmega EOR supplies pattern ideas only.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -43,6 +44,7 @@ ok:
     ldy #index_y ; seeds the incoming N/Z; also supplies the Y index
 .endmacro
 .macro CHECK_EOR value, flags, index_x, index_y
+    SFX_CHECK $01FF, flags
     sta saved_a
     php ; snapshot before comparison/load/transfer helpers
     stx saved_x
@@ -54,7 +56,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #2
     sta check_stage
     lda saved_a

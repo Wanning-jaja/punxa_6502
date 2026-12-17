@@ -11,7 +11,11 @@ final_result = $2004
 ; Record the scenario BEFORE setup or the instruction under test.
 .macro TEST_CASE number
     .assert number >= 1 .and number <= 255, error, "case must fit in one byte"
-    lda #number
+    .ifndef SFX_ENABLED
+    .else
+    SFX_ARM $01FF ; files whose targets run with SP=$FF
+    .endif
+    lda #number ; A and N/Z end exactly as before
     sta test_case
 .endmacro
 
@@ -32,6 +36,15 @@ SFX_CANARY = $01 ; DEC gives zero
 .macro SFX_ARM slot
     lda #SFX_CANARY
     sta slot
+.endmacro
+
+; Slot only, for checks whose N/Z are verified elsewhere.
+.macro SFX_SLOT slot
+    .local ok
+    dec slot
+    beq ok
+    jmp fail
+ok:
 .endmacro
 
 .macro SFX_CHECK slot, status

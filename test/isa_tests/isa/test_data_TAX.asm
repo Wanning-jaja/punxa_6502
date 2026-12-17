@@ -1,6 +1,7 @@
 ; NMOS 6502 TAX: A -> X; sets N/Z, preserves A/Y/SP/C/V/D/I.
 ; ATmega MOV supplies the transfer/source-preservation pattern, not flag rules.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -47,7 +48,9 @@ ok:
 .endmacro
 
 .macro CHECK_TAX value, seed_y, flags
-    ; Preserve the target state before any load, transfer or comparison.
+    SFX_CHECK $01FF, flags
+    ; After SFX_CHECK (branches and DEC only; A/X/Y unchanged), preserve the
+    ; target state before any load, transfer or comparison.
     sta saved_a
     stx saved_x
     sty saved_y
@@ -60,7 +63,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #2
     sta check_stage
     lda saved_x

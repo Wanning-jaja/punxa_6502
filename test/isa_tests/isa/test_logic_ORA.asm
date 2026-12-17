@@ -1,6 +1,7 @@
 ; NMOS 6502 ORA: eight modes; fixed OR results, N/Z and state preservation.
 ; ATmega OR/ORI provide pattern/boundary ideas, not AVR flag semantics.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -42,6 +43,7 @@ ok:
     ldy #index_y ; independent initial N/Z; also supplies indirect/absolute index
 .endmacro
 .macro CHECK_ORA value, flags, index_x, index_y
+    SFX_CHECK $01FF, flags
     sta saved_a
     php ; snapshot before comparison/load/transfer helpers
     stx saved_x
@@ -53,7 +55,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #2
     sta check_stage
     lda saved_a

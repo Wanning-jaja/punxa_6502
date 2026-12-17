@@ -2,6 +2,7 @@
 ; Fixed expectations follow the SY6500/MCS6500 Programming Manual.
 ; I remains zero; PHP's B/unused bits are checked as its stack representation.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p
 .segment "CODE"
@@ -17,13 +18,15 @@ bad:
     jmp fail
 ok:
 .endmacro
-; Capture P before any comparison/load or PLA can change live N/Z.
+; SFX_CHECK checks N/Z by branches first; then capture P before any
+; comparison/load or PLA.
 .macro CHECK_STATE value, status
+    SFX_CHECK $01FF, status
     php
     sta saved_a
     pla
     sta saved_p
-    CHECK_BYTE status
+    CHECK_BYTE ((status & $7D) + $02)
     lda saved_a
     CHECK_BYTE value
 .endmacro

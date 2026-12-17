@@ -1,6 +1,7 @@
 ; NMOS 6502 STX: zp, zp,Y and absolute; store X without changing flags.
 ; ATmega STS/STD: read-back, source preservation and address discrimination.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -54,8 +55,9 @@ ok:
 .endmacro
 
 .macro CHECK_STX target, left, right, wrong, value, index, flags
+    SFX_CHECK $01FF, flags
     sta saved_a
-    php ; capture flags BEFORE TXA/TYA/TSX change N/Z
+    php ; capture flags BEFORE TXA/TYA/TSX (N/Z already checked by SFX_CHECK)
     txa ; do not verify STX by storing X with another STX
     sta saved_x
     tya
@@ -68,7 +70,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #2
     sta check_stage
     lda saved_x

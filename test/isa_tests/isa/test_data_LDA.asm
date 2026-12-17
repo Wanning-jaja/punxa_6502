@@ -2,7 +2,8 @@
 ; One file for every LDA test case and addressing mode.
 ; Cases 1-8 retain the values/addressing checks of the original test.
 ; Cases 1-32: all eight addressing modes, N/Z transitions, flag preservation
-; and boundaries. Flags are checked through a PHP snapshot (CHECK_LDA).
+; and boundaries. In CHECK_LDA, N/Z are checked by SFX_CHECK branches and the
+; other flags through a PHP snapshot.
 ; Cases 33-37: immediate loads (formerly test_data_LDA_Immediate.asm, cases
 ; 1-5). Z is checked directly by a branch right after the LDA (CHECK_Z), with
 ; no stack, PHP, PLA or AND dependency.
@@ -11,6 +12,7 @@
 ; Reference: SY6500/MCS6500 Programming Manual, sections 2.1.1 and 6.1-6.5.
 ; No cycle-accurate bus timing is asserted.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end
 .segment "CODE"
@@ -27,6 +29,7 @@ actual = $2010 ; test-local scratch, separate from protocol and source data
     .endif
     jmp fail
 correct:
+    SFX_SLOT $01FF ; Z checked above; N is not part of cases 33-37
 .endmacro
 
 ; A must compare equal to expected AND unequal to its complement, so a
@@ -44,15 +47,19 @@ equal:
 unequal:
 .endmacro
 
-; Snapshot flags BEFORE CMP or LDA changes them.
+; SFX_CHECK first checks N/Z by branches (its DEC then leaves N=0/Z=1); the
+; other flags are snapshotted BEFORE CMP or LDA changes them.
 ; STA/PHP preserve status. PLA's own flag effects happen after PHP's snapshot.
 ; Requires functioning STA, PHP, PLA, AND, CMP, BEQ, BNE and JMP helpers.
 .macro CHECK_LDA expected, flags, mask
+    SFX_CHECK $01FF, flags ; N/Z by branches, then the stack slot
     sta actual
+    .if mask & $7D ; other flags still through the PHP snapshot
     php
     pla
-    and #mask
-    CHECK_A flags
+    and #(mask & $7D)
+    CHECK_A (flags & $7D)
+    .endif
     lda actual
     CHECK_A expected
 .endmacro

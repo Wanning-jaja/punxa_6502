@@ -1,6 +1,7 @@
 ; NMOS 6502 LDY: five modes, fixed Y/N/Z and unaffected-state expectations.
 ; ATmega LDI/LDS supply value/address patterns; 6502 LDY updates N/Z.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -47,8 +48,9 @@ ok:
 .endmacro
 
 .macro CHECK_LDY value, flags, index_x
+    SFX_CHECK $01FF, flags
     sta saved_a
-    php ; capture target flags BEFORE TYA/TXA/TSX change N/Z
+    php ; capture flags BEFORE TYA/TXA/TSX (N/Z already checked by SFX_CHECK)
     tya ; no STY or CPY dependency in the Y assertion
     sta saved_y
     txa
@@ -61,7 +63,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #2
     sta check_stage
     lda saved_y
