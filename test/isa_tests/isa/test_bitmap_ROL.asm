@@ -2,7 +2,8 @@
 ; Set N/Z from the 8-bit result; preserve V/D/I and unrelated registers/SP.
 ; Fixed expectations, never computed with ROL itself. All five standard forms.
 ; Structure follows test_bitmap_ROR.asm (cases 1-12): pre/post PHP bytes
-; independently check the setup and the full resulting status byte.
+; independently check the setup and the resulting status byte (N/Z by
+; SFX_CHECK branches, which first check that $0100+SP was left untouched).
 ; Cases 13-16 are stack-guard cases for the four memory forms. A PHP capture
 ; writes to the free stack slot $0100+SP and would hide a write made there by
 ; ROL itself, so these cases do NOT use PHP after the target: they first store
@@ -41,7 +42,7 @@ ok:
 .macro INIT_CASE
     lda #1
     sta check_stage ; value assertion is first, without loading over live A
-    lda #$AA
+    lda #SFX_CANARY ; post_p=$01FE is $0100+SP during the target
     sta pre_p
     sta post_p
     lda #$22
@@ -102,34 +103,64 @@ ok:
     php
 .endmacro
 
-.macro CAPTURE_STATE
-    php ; FIRST post-target instruction, before comparisons/loads/TSX
+; sfx_status repeats the expected post status given to the CHECK_* line of the
+; same case (macros cannot share a constant): keep the two values equal.
+.macro CAPTURE_STATE sfx_status
+    SFX_CHECK post_p, sfx_status ; first after the target: branches and DEC only
+    php ; first stack write after the target, before comparisons/loads/TSX
     sta saved_a
     stx saved_x
     sty saved_y
 .endmacro
 
+; Same compares as CHECK_MEM, but each mismatch branches (BNE) to one local
+; JMP FAIL per expansion instead of BEQ over its own JMP (code size).
 .macro CHECK_COMMON expected_pre, expected_post, value_a, value_x, value_y
+    .local cc_bad, cc_done
     lda #2
     sta check_stage
-    CHECK_MEM pre_p, expected_pre
+    lda pre_p
+    cmp #expected_pre
+    bne cc_bad
     lda #3
     sta check_stage
-    CHECK_MEM post_p, expected_post ; full N/V/1/B/D/I/Z/C byte, not masked
+    lda post_p
+    cmp #((expected_post & $7D) + $02) ; N/Z checked by SFX_CHECK; V/1/B/D/I/C from the full byte
+    bne cc_bad
     lda #4
     sta check_stage
-    CHECK_MEM saved_a, value_a
-    CHECK_MEM saved_x, value_x
-    CHECK_MEM saved_y, value_y
+    lda saved_a
+    cmp #value_a
+    bne cc_bad
+    lda saved_x
+    cmp #value_x
+    bne cc_bad
+    lda saved_y
+    cmp #value_y
+    bne cc_bad
     tsx
     stx saved_sp
-    CHECK_MEM saved_sp, $FD ; two checker PHPs; ROL itself preserves SP=$FE
+    lda saved_sp
+    cmp #$FD ; two checker PHPs; ROL itself preserves SP=$FE
+    bne cc_bad
     lda #5
     sta check_stage
-    CHECK_MEM $01FD, $22
-    CHECK_MEM $0100, $22
-    CHECK_MEM guard_0, $A5
-    CHECK_MEM guard_1, $5A
+    lda $01FD
+    cmp #$22
+    bne cc_bad
+    lda $0100
+    cmp #$22
+    bne cc_bad
+    lda guard_0
+    cmp #$A5
+    bne cc_bad
+    lda guard_1
+    cmp #$5A
+    bne cc_bad
+    jmp cc_done
+cc_bad:
+    jmp fail
+cc_done:
 .endmacro
 
 .macro CHECK_ACC value, expected_pre, expected_post, seed_x, seed_y
@@ -194,7 +225,7 @@ start:
 rol_probe_01:
     rol a
 rol_after_01:
-    CAPTURE_STATE
+    CAPTURE_STATE $32
 rol_captured_01:
     CHECK_ACC $00, $B0, $32, $80, $3C
 rol_passed_01:
@@ -207,7 +238,7 @@ rol_passed_01:
 rol_probe_02:
     rol a
 rol_after_02:
-    CAPTURE_STATE
+    CAPTURE_STATE $78
 rol_captured_02:
     CHECK_ACC $01, $7B, $78, $00, $AA
 rol_passed_02:
@@ -220,7 +251,7 @@ rol_passed_02:
 rol_probe_03:
     rol a
 rol_after_03:
-    CAPTURE_STATE
+    CAPTURE_STATE $73
 rol_captured_03:
     CHECK_ACC $00, $F0, $73, $80, $55
 rol_passed_03:
@@ -233,7 +264,7 @@ rol_passed_03:
 rol_probe_04:
     rol a
 rol_after_04:
-    CAPTURE_STATE
+    CAPTURE_STATE $B8
 rol_captured_04:
     CHECK_ACC $80, $3A, $B8, $00, $FF
 rol_passed_04:
@@ -246,7 +277,7 @@ rol_passed_04:
 rol_probe_05:
     rol a
 rol_after_05:
-    CAPTURE_STATE
+    CAPTURE_STATE $F0
 rol_captured_05:
     CHECK_ACC $AB, $73, $F0, $00, $80
 rol_passed_05:
@@ -259,7 +290,7 @@ rol_passed_05:
 rol_probe_06:
     rol a
 rol_after_06:
-    CAPTURE_STATE
+    CAPTURE_STATE $39
 rol_captured_06:
     CHECK_ACC $03, $3B, $39, $00, $81
 rol_passed_06:
@@ -272,7 +303,7 @@ rol_passed_06:
 rol_probe_07:
     rol a
 rol_after_07:
-    CAPTURE_STATE
+    CAPTURE_STATE $B1
 rol_captured_07:
     CHECK_ACC $FE, $32, $B1, $00, $7F
 rol_passed_07:
@@ -285,7 +316,7 @@ rol_passed_07:
 rol_probe_08:
     rol a
 rol_after_08:
-    CAPTURE_STATE
+    CAPTURE_STATE $F9
 rol_captured_08:
     CHECK_ACC $FF, $7B, $F9, $00, $5A
 rol_passed_08:
@@ -299,7 +330,7 @@ rol_passed_08:
 rol_probe_09:
     rol $40
 rol_after_09:
-    CAPTURE_STATE
+    CAPTURE_STATE $78
 rol_captured_09:
     CHECK_MEMORY $0040, $02, $7A, $78, $80, $00, $0042, $0140
 rol_passed_09:
@@ -314,7 +345,7 @@ rol_passed_09:
 rol_probe_10:
     rol $FF,x
 rol_after_10:
-    CAPTURE_STATE
+    CAPTURE_STATE $31
 rol_captured_10:
     CHECK_MEMORY $0001, $01, $B1, $31, $02, $80, $00FF, $0101
 rol_passed_10:
@@ -328,7 +359,7 @@ rol_passed_10:
 rol_probe_11:
     rol $1000
 rol_after_11:
-    CAPTURE_STATE
+    CAPTURE_STATE $F1
 rol_captured_11:
     CHECK_MEMORY $1000, $81, $73, $F1, $02, $00, $1002, $0000
 rol_passed_11:
@@ -343,7 +374,7 @@ rol_passed_11:
 rol_probe_12:
     rol $12FF,x
 rol_after_12:
-    CAPTURE_STATE
+    CAPTURE_STATE $3B
 rol_captured_12:
     CHECK_MEMORY $1300, $00, $B8, $3B, $01, $80, $1200, $1302
 rol_passed_12:

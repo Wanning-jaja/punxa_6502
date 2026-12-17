@@ -1,6 +1,8 @@
 ; NMOS 6502 ASL: formal self-checking Phase A2 test.
 ; Expectations are fixed constants, never calculated with the target instruction.
-; Cases 1-9: functional tests of all five forms (PHP-based flag checks).
+; Cases 1-9: functional tests of all five forms (PHP-based flag checks). Before
+; that PHP, SFX_CHECK checks N/Z by branches and that $0100+SP still holds the
+; canary armed in SEED_P (stack side effect of the target).
 ; Cases 10-15: stack side-effect regression of the memory forms 0E/1E, without
 ; any PHP before the memory checks.
 .setcpu "6502"
@@ -24,6 +26,7 @@ ok:
 ; ADC establishes V; CMP establishes C, avoiding target CLC/SEC in setup.
 ; All arithmetic is binary. Last LDA supplies the requested N/Z.
 .macro SEED_P value, carry, decimal, overflow
+    SFX_ARM $01FF ; $0100+SP during the target (cases 1-9 run with SP=$FF)
     cld
     lda #0
     adc #0 ; C becomes zero regardless of incoming carry
@@ -45,15 +48,17 @@ ok:
     lda #value
 .endmacro
 .macro CHECK_ACC value, status
+    SFX_CHECK $01FF, status
     php
     sta saved_a
     ; Compare live A before PLA: saving A would truncate an invalid wide value.
     CHECK_BYTE value
     pla
     sta saved_p
-    CHECK_BYTE status
+    CHECK_BYTE ((status & $7D) + $02)
 .endmacro
 .macro CHECK_MEMORY target, value, status, guard
+    SFX_CHECK $01FF, status
     php
     sta saved_a
     pla
@@ -69,7 +74,7 @@ ok:
     lda target+1
     CHECK_BYTE $22
     lda saved_p
-    CHECK_BYTE status
+    CHECK_BYTE ((status & $7D) + $02)
 .endmacro
 
 start:

@@ -2,10 +2,12 @@
 ; Set N/Z from the 8-bit result; preserve V/D/I and unrelated registers/SP.
 ; ATmega ROR supplies zero/LSB/carry-in/shift patterns, not AVR flag semantics.
 ; Fixed expectations, never computed with ROR itself. All five standard forms.
-; Pre/post PHP bytes independently check setup Carry and resulting flags.
+; Pre/post PHP bytes independently check setup Carry and resulting flags; N/Z
+; of the result are checked by SFX_CHECK branches before the post PHP.
 ; Direct stack reads avoid PLA/PLP; live accumulator comparison detects wide A.
 ; I=0 is the simulator convention; no physical reset, I=1 or timing claim.
-; Cases 1-12: functional tests of all five forms (PHP-based flag checks).
+; Cases 1-12: functional tests of all five forms (PHP-based flag checks), each
+; first checking that the target left $0100+SP (post_p) untouched (SFX_CHECK).
 ; Cases 13-18: stack side-effect regression of the memory forms 6E/7E, without
 ; any PHP before the memory checks.
 .setcpu "6502"
@@ -40,7 +42,7 @@ ok:
 .macro INIT_CASE
     lda #1
     sta check_stage ; value assertion is first, without loading over live A
-    lda #$AA
+    lda #SFX_CANARY ; post_p=$01FE is $0100+SP during the target
     sta pre_p
     sta post_p
     lda #$22
@@ -101,34 +103,64 @@ ok:
     php
 .endmacro
 
-.macro CAPTURE_STATE
-    php ; FIRST post-target instruction, before comparisons/loads/TSX
+; sfx_status repeats the expected post status given to the CHECK_* line of the
+; same case (macros cannot share a constant): keep the two values equal.
+.macro CAPTURE_STATE sfx_status
+    SFX_CHECK post_p, sfx_status ; first after the target: branches and DEC only
+    php ; first stack write after the target, before comparisons/loads/TSX
     sta saved_a
     stx saved_x
     sty saved_y
 .endmacro
 
+; Same compares as CHECK_MEM, but each mismatch branches (BNE) to one local
+; JMP FAIL per expansion instead of BEQ over its own JMP (code size).
 .macro CHECK_COMMON expected_pre, expected_post, value_a, value_x, value_y
+    .local cc_bad, cc_done
     lda #2
     sta check_stage
-    CHECK_MEM pre_p, expected_pre
+    lda pre_p
+    cmp #expected_pre
+    bne cc_bad
     lda #3
     sta check_stage
-    CHECK_MEM post_p, expected_post ; full N/V/1/B/D/I/Z/C byte, not masked
+    lda post_p
+    cmp #((expected_post & $7D) + $02) ; N/Z checked by SFX_CHECK; V/1/B/D/I/C from the full byte
+    bne cc_bad
     lda #4
     sta check_stage
-    CHECK_MEM saved_a, value_a
-    CHECK_MEM saved_x, value_x
-    CHECK_MEM saved_y, value_y
+    lda saved_a
+    cmp #value_a
+    bne cc_bad
+    lda saved_x
+    cmp #value_x
+    bne cc_bad
+    lda saved_y
+    cmp #value_y
+    bne cc_bad
     tsx
     stx saved_sp
-    CHECK_MEM saved_sp, $FD ; two checker PHPs; ROR itself preserves SP=$FE
+    lda saved_sp
+    cmp #$FD ; two checker PHPs; ROR itself preserves SP=$FE
+    bne cc_bad
     lda #5
     sta check_stage
-    CHECK_MEM $01FD, $22
-    CHECK_MEM $0100, $22
-    CHECK_MEM guard_0, $A5
-    CHECK_MEM guard_1, $5A
+    lda $01FD
+    cmp #$22
+    bne cc_bad
+    lda $0100
+    cmp #$22
+    bne cc_bad
+    lda guard_0
+    cmp #$A5
+    bne cc_bad
+    lda guard_1
+    cmp #$5A
+    bne cc_bad
+    jmp cc_done
+cc_bad:
+    jmp fail
+cc_done:
 .endmacro
 
 .macro CHECK_ACC value, expected_pre, expected_post, seed_x, seed_y
@@ -165,7 +197,7 @@ start:
 ror_probe_01:
     ror a
 ror_after_01:
-    CAPTURE_STATE
+    CAPTURE_STATE $32
 ror_captured_01:
     CHECK_ACC $00, $B0, $32, $80, $3C
 ror_passed_01:
@@ -178,7 +210,7 @@ ror_passed_01:
 ror_probe_02:
     ror a
 ror_after_02:
-    CAPTURE_STATE
+    CAPTURE_STATE $F8
 ror_captured_02:
     CHECK_ACC $80, $7B, $F8, $00, $AA
 ror_passed_02:
@@ -191,7 +223,7 @@ ror_passed_02:
 ror_probe_03:
     ror a
 ror_after_03:
-    CAPTURE_STATE
+    CAPTURE_STATE $73
 ror_captured_03:
     CHECK_ACC $00, $F0, $73, $80, $55
 ror_passed_03:
@@ -204,7 +236,7 @@ ror_passed_03:
 ror_probe_04:
     ror a
 ror_after_04:
-    CAPTURE_STATE
+    CAPTURE_STATE $38
 ror_captured_04:
     CHECK_ACC $01, $3A, $38, $00, $FF
 ror_passed_04:
@@ -217,7 +249,7 @@ ror_passed_04:
 ror_probe_05:
     ror a
 ror_after_05:
-    CAPTURE_STATE
+    CAPTURE_STATE $70
 ror_captured_05:
     CHECK_ACC $40, $F0, $70, $80, $00
 ror_passed_05:
@@ -230,7 +262,7 @@ ror_passed_05:
 ror_probe_06:
     ror a
 ror_after_06:
-    CAPTURE_STATE
+    CAPTURE_STATE $B9
 ror_captured_06:
     CHECK_ACC $C0, $3B, $B9, $00, $81
 ror_passed_06:
@@ -243,7 +275,7 @@ ror_passed_06:
 ror_probe_07:
     ror a
 ror_after_07:
-    CAPTURE_STATE
+    CAPTURE_STATE $31
 ror_captured_07:
     CHECK_ACC $7F, $B0, $31, $80, $7F
 ror_passed_07:
@@ -256,7 +288,7 @@ ror_passed_07:
 ror_probe_08:
     ror a
 ror_after_08:
-    CAPTURE_STATE
+    CAPTURE_STATE $F9
 ror_captured_08:
     CHECK_ACC $FF, $7B, $F9, $00, $5A
 ror_passed_08:
@@ -270,7 +302,7 @@ ror_passed_08:
 ror_probe_09:
     ror $40
 ror_after_09:
-    CAPTURE_STATE
+    CAPTURE_STATE $78
 ror_captured_09:
     CHECK_MEMORY $0040, $01, $7A, $78, $80, $00, $0042, $0140
 ror_passed_09:
@@ -285,7 +317,7 @@ ror_passed_09:
 ror_probe_10:
     ror $FF,x
 ror_after_10:
-    CAPTURE_STATE
+    CAPTURE_STATE $B1
 ror_captured_10:
     CHECK_MEMORY $0001, $80, $33, $B1, $02, $00, $00FF, $0101
 ror_passed_10:
@@ -299,7 +331,7 @@ ror_passed_10:
 ror_probe_11:
     ror $1000
 ror_after_11:
-    CAPTURE_STATE
+    CAPTURE_STATE $F0
 ror_captured_11:
     CHECK_MEMORY $1000, $C0, $73, $F0, $02, $00, $1002, $0000
 ror_passed_11:
@@ -314,7 +346,7 @@ ror_passed_11:
 ror_probe_12:
     ror $12FF,x
 ror_after_12:
-    CAPTURE_STATE
+    CAPTURE_STATE $3B
 ror_captured_12:
     CHECK_MEMORY $1300, $00, $B8, $3B, $01, $80, $1200, $1302
 ror_passed_12:

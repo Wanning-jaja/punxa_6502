@@ -15,4 +15,42 @@ final_result = $2004
     sta test_case
 .endmacro
 
+; ---------------------------------------------------------------------------
+; Stack side-effect check, run by each test's own check right after the
+; target and before that check's first PHP (a PHP would overwrite the slot).
+; slot: $0100+SP while the target runs, armed with SFX_CANARY beforehand.
+; SFX_CHECK compares N/Z with the expected status by branches, then requires
+; DEC slot to give zero. Only N/Z and the slot change; afterwards N=0 and
+; Z=1, so a following PHP check compares the status with
+; ((status & $7D) + $02). No JSR, PLP or saved state.
+; Limitation: only a write of a value other than SFX_CANARY is detected. A
+; stray push of a register that holds $01 at that point (for example A=$01
+; in some accumulator cases) leaves the slot unchanged and is not detected.
+; ---------------------------------------------------------------------------
+SFX_CANARY = $01 ; DEC gives zero
+
+.macro SFX_ARM slot
+    lda #SFX_CANARY
+    sta slot
+.endmacro
+
+.macro SFX_CHECK slot, status
+    .local bad, ok
+    .if status & $80
+        bpl bad
+    .else
+        bmi bad
+    .endif
+    .if status & $02
+        bne bad
+    .else
+        beq bad
+    .endif
+    dec slot
+    beq ok
+bad:
+    jmp fail
+ok:
+.endmacro
+
 .endif
