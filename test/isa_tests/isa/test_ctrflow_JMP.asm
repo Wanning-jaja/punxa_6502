@@ -4,7 +4,9 @@
 ; ATmega JMP/IJMP patterns: distinct entries, skipped paths, stack neutrality.
 ; Fixed expectations and linked target labels. No JMP assertion/reporting helper:
 ; comparisons use BEQ; previously verified JSR reports to fail/end, without RTS.
-; PHP captures P before the target and at the first destination instruction.
+; PHP captures P before the target and at the destination, right after
+; SFX_CHECK_NO_JMP (ARRIVE_SFX): N/Z by branches, then the stack slot
+; post_p=$01FE, which holds SFX_CANARY during the target. It reports by JSR.
 ; No PLA/PLP. I=0 follows simulator initialization, not physical reset testing.
 .setcpu "6502"
 .include "test_protocol.inc"
@@ -37,7 +39,7 @@ ok:
     lda #0
     sta path_marker
     sta check_stage
-    lda #$AA
+    lda #SFX_CANARY ; post_p=$01FE is $0100+SP during the target
     sta pre_p
     sta post_p
     lda #$22
@@ -74,8 +76,36 @@ ok:
     php ; fixed pre-target status, SP=$FE at JMP
 .endmacro
 
+; Stack side-effect check with the contract of SFX_CHECK (test_protocol.inc),
+; but failures are reported by JSR fail: no JMP checks JMP.
+.macro SFX_CHECK_NO_JMP slot, status
+    .local bad, ok
+    .if status & $80
+    bpl bad
+    .else
+    bmi bad
+    .endif
+    .if status & $02
+    bne bad
+    .else
+    beq bad
+    .endif
+    dec slot
+    beq ok
+bad:
+    jsr fail
+ok:
+.endmacro
+
+; sfx_status repeats the status given to the CHECK_STATE line of the same
+; case (macros cannot share a constant): keep the two values equal.
+.macro ARRIVE_SFX marker, sfx_status
+    SFX_CHECK_NO_JMP post_p, sfx_status
+    ARRIVE marker
+.endmacro
+
 .macro ARRIVE marker
-    php ; FIRST destination instruction; capture before any flag-changing helper
+    php ; first, or right after SFX_CHECK_NO_JMP (ARRIVE_SFX); before any other helper
     sta saved_a
     stx saved_x
     sty saved_y
@@ -98,7 +128,7 @@ ok:
     lda #2
     sta check_stage
     CHECK_MEM pre_p, status
-    CHECK_MEM post_p, status ; all six live flags, B/bit5 stack copy and I=0
+    CHECK_MEM post_p, ((status & $7D) + $02) ; all six live flags, B/bit5 stack copy and I=0
     lda #3
     sta check_stage
     CHECK_MEM saved_a, value_a
@@ -142,7 +172,7 @@ probe_01:
 fallthrough_01:
     TRAP $F1, 7
 entry_01:
-    ARRIVE $11
+    ARRIVE_SFX $11, $30
 captured_01:
     CHECK_STATE 1, $11, $30, $55, $AA, $3C
     MARK_DONE 1, $11
@@ -161,7 +191,7 @@ fallthrough_02:
     TRAP $F2, 7
     .align $100, $00
 entry_02:
-    ARRIVE $22
+    ARRIVE_SFX $22, $7B
 captured_02:
     CHECK_STATE 2, $22, $7B, $00, $80, $7F
     MARK_DONE 2, $22
@@ -177,7 +207,7 @@ case_03:
     bne probe_03
     TRAP $E3, 7 ; failed setup branch must not masquerade as a successful JMP
 entry_03:
-    ARRIVE $33
+    ARRIVE_SFX $33, $F1
     bne captured_03 ; marker $33 establishes Z=0; P was already captured
 probe_03:
     jmp entry_03
@@ -208,7 +238,7 @@ probe_04:
 fallthrough_04:
     TRAP $F4, 7
 entry_04:
-    ARRIVE $44
+    ARRIVE_SFX $44, $71
 captured_04:
     CHECK_STATE 4, $44, $71, $7F, $55, $AA
     lda #6
@@ -243,7 +273,7 @@ probe_05:
 fallthrough_05:
     TRAP $F5, 7
 entry_05:
-    ARRIVE $55
+    ARRIVE_SFX $55, $B8
 captured_05:
     CHECK_STATE 5, $55, $B8, $FF, $A5, $5A
     lda #6
@@ -282,7 +312,7 @@ fallthrough_06:
     TRAP $F6, 7
     .align $100, $00
 entry_06:
-    ARRIVE $66
+    ARRIVE_SFX $66, $F9
 captured_06:
     CHECK_STATE 6, $66, $F9, $80, $02, $81
     lda #6
@@ -326,7 +356,7 @@ fallthrough_07:
     TRAP $F7, 7
     .align $100, $00
 entry_07:
-    ARRIVE $77
+    ARRIVE_SFX $77, $32
 captured_07:
     CHECK_STATE 7, $77, $32, $00, $7F, $80
     lda #6

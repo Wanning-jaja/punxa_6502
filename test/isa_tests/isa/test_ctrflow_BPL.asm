@@ -47,8 +47,33 @@ ok:
     ldy #$55
     lda #value
 .endmacro
+; Stack side-effect check with the contract of SFX_CHECK (test_protocol.inc),
+; written without BPL: the opposite branch skips over a failure report.
+.macro SFX_CHECK_NO_BPL slot, status
+    .local bad, ok, n_ok
+    .if status & $80
+    bmi n_ok
+    jmp fail
+n_ok:
+    .else
+    bmi bad
+    .endif
+    .if status & $02
+    bne bad
+    .else
+    beq bad
+    .endif
+    dec slot
+    beq ok
+bad:
+    jmp fail
+ok:
+.endmacro
 .macro CHECK_BRANCH value, flags
     ; Path stores use STX/STY: flags and unrelated registers stay unchanged.
+    ; SFX_CHECK_NO_BPL runs after the path store (and the case's JMP to check_NN, if
+    ; any): N/Z by branches, then the stack slot $01FF; then the PHP below.
+    SFX_CHECK_NO_BPL $01FF, flags
     sta saved_a
     php
     stx saved_x
@@ -64,7 +89,7 @@ ok:
     lda #2
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #3
     sta check_stage
     lda saved_a
@@ -85,7 +110,7 @@ start:
 
 ; CASE 1: Forward taken with N=0; C/V/D clear.
 .export bpl_probe_01, bpl_good_01, bpl_bad_01, bpl_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $01, 0, 0, 0
 bpl_probe_01:
     bpl bpl_good_01
@@ -101,7 +126,7 @@ bpl_passed_01:
 ; CASE 2: Forward not taken N=1 (A=$80) with D set and C/V clear (a
 ; BCC/BVC-like test would branch); the encoded target crosses a page.
 .export bpl_probe_02, bpl_good_02, bpl_bad_02, bpl_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $80, 0, 0, 1
     jmp bpl_probe_02
     .align $100, $00
@@ -120,7 +145,7 @@ bpl_passed_02:
 
 ; CASE 3: Backward taken N=0 with Z=1 and C/V/D set.
 .export bpl_probe_03, bpl_good_03, bpl_bad_03, bpl_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $00, 1, 1, 1
     jmp bpl_probe_03
 bpl_good_03:
@@ -137,7 +162,7 @@ bpl_passed_03:
 ; CASE 4: Backward not taken N=1 (A=$FF) with C/V set (BCS/BVS-like tests
 ; would branch); fallthrough is the only good path.
 .export bpl_probe_04, bpl_good_04, bpl_bad_04, bpl_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $FF, 1, 1, 0
     jmp bpl_probe_04
 bpl_bad_04:
@@ -154,7 +179,7 @@ bpl_passed_04:
 ; CASE 5: Forward taken across a page with N=0 (A=$7F, bit 6 set); V
 ; remains set.
 .export bpl_probe_05, bpl_good_05, bpl_bad_05, bpl_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $7F, 0, 1, 0
     jmp bpl_probe_05
     .align $100, $00
@@ -173,7 +198,7 @@ bpl_passed_05:
 
 ; CASE 6: Backward taken across a page with N=0; C and D remain set.
 .export bpl_probe_06, bpl_good_06, bpl_bad_06, bpl_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $01, 1, 0, 1
     jmp bpl_probe_06
     .align $100, $00
@@ -193,7 +218,7 @@ bpl_passed_06:
 
 ; CASE 7: Maximum positive displacement +127 bytes from PC after operand.
 .export bpl_probe_07, bpl_good_07, bpl_bad_07, bpl_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     SETUP $00, 0, 0, 0
 bpl_probe_07:
     bpl bpl_good_07
@@ -211,7 +236,7 @@ bpl_passed_07:
 ; CASE 8: Minimum negative displacement -128 bytes with N=0 (A=$40, bit 6
 ; set); preserve V/C.
 .export bpl_probe_08, bpl_good_08, bpl_bad_08, bpl_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     SETUP $40, 1, 1, 0
     jmp bpl_probe_08
 bpl_good_08:

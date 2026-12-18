@@ -43,13 +43,36 @@ ok:
     lda #value
 .endmacro
 
+; Stack side-effect check with the contract of SFX_CHECK (test_protocol.inc),
+; written without BNE: the opposite branch skips over a failure report.
+.macro SFX_CHECK_NO_BNE slot, status
+    .local bad, ok, z_ok
+    .if status & $80
+    bpl bad
+    .else
+    bmi bad
+    .endif
+    .if status & $02
+    beq z_ok
+    jmp fail
+z_ok:
+    .else
+    beq bad
+    .endif
+    dec slot
+    beq ok
+bad:
+    jmp fail
+ok:
+.endmacro
 .macro CHECK_BRANCH value, flags
-    php ; preserve status before any comparison/load
+    SFX_CHECK_NO_BNE $01FF, flags ; N/Z by branches, then the stack slot
+    php ; preserve the other flags before any comparison/load
     sta saved_a
     pla
     sta saved_p
     and #$CF ; check all six real status flags; I remains 0
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda saved_a
     CHECK_A value
 .endmacro
@@ -63,7 +86,7 @@ start:
 
 ; CASE 1: Forward taken, Z=0
 .export probe_1, passed_1, taken_1
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SEED_BRANCH $01, 0, 0, 0
 probe_1:
     bne taken_1
@@ -74,7 +97,7 @@ passed_1:
 
 ; CASE 2: Forward not taken, Z=1
 .export probe_2, passed_2, fallthrough_2
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SEED_BRANCH $00, 1, 1, 1
 probe_2:
     bne bad_2
@@ -88,7 +111,7 @@ passed_2:
 
 ; CASE 3: Backward taken, Z=0
 .export probe_3, passed_3, taken_3
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SEED_BRANCH $80, 1, 0, 1
     jmp probe_3
 taken_3:
@@ -102,7 +125,7 @@ passed_3:
 
 ; CASE 4: Backward not taken, Z=1
 .export probe_4, passed_4, fallthrough_4
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SEED_BRANCH $00, 0, 0, 0
     jmp probe_4
 bad_4:
@@ -115,7 +138,7 @@ passed_4:
 
 ; CASE 5: Forward taken across page boundary
 .export probe_5, passed_5, taken_5
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SEED_BRANCH $01, 1, 0, 1
     jmp probe_5
     .align $100, $00
@@ -131,7 +154,7 @@ passed_5:
 
 ; CASE 6: Backward taken across page boundary
 .export probe_6, passed_6, taken_6
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SEED_BRANCH $80, 0, 1, 0
     jmp probe_6
     .align $100, $00
@@ -149,7 +172,7 @@ passed_6:
 
 ; CASE 7: Maximum positive displacement +127
 .export probe_7, passed_7, taken_7
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     SEED_BRANCH $01, 0, 0, 0
 probe_7:
     bne taken_7
@@ -162,7 +185,7 @@ passed_7:
 
 ; CASE 8: Minimum negative displacement -128
 .export probe_8, passed_8, taken_8
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     SEED_BRANCH $80, 1, 0, 1
     jmp probe_8
 taken_8:

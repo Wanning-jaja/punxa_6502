@@ -48,6 +48,9 @@ ok:
 .endmacro
 .macro CHECK_BRANCH value, flags
     ; Path stores use STX/STY: flags and unrelated registers stay unchanged.
+    ; SFX_CHECK runs after the path store (and the case's JMP to check_NN, if
+    ; any): N/Z by branches, then the stack slot $01FF; then the PHP below.
+    SFX_CHECK $01FF, flags
     sta saved_a
     php
     stx saved_x
@@ -63,7 +66,7 @@ ok:
     lda #2
     sta check_stage
     lda saved_p
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda #3
     sta check_stage
     lda saved_a
@@ -84,7 +87,7 @@ start:
 
 ; CASE 1: Forward taken with V=1 (C=1 as well).
 .export bvs_probe_01, bvs_good_01, bvs_bad_01, bvs_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $55, 1, 1, 0
 bvs_probe_01:
     bvs bvs_good_01
@@ -100,7 +103,7 @@ bvs_passed_01:
 ; CASE 2: Forward not taken V=0 with C=1 (a BCS-like test would branch);
 ; the encoded target crosses a page.
 .export bvs_probe_02, bvs_good_02, bvs_bad_02, bvs_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $80, 1, 0, 1
     jmp bvs_probe_02
     .align $100, $00
@@ -119,7 +122,7 @@ bvs_passed_02:
 
 ; CASE 3: Backward taken V=1 with C=0 (a BCS-like test would not branch); Z/D set.
 .export bvs_probe_03, bvs_good_03, bvs_bad_03, bvs_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $00, 0, 1, 1
     jmp bvs_probe_03
 bvs_good_03:
@@ -135,7 +138,7 @@ bvs_passed_03:
 
 ; CASE 4: Backward not taken V=0 (C=1); fallthrough is the only good path.
 .export bvs_probe_04, bvs_good_04, bvs_bad_04, bvs_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $55, 1, 0, 0
     jmp bvs_probe_04
 bvs_bad_04:
@@ -151,7 +154,7 @@ bvs_passed_04:
 
 ; CASE 5: Forward taken across a page with V=1.
 .export bvs_probe_05, bvs_good_05, bvs_bad_05, bvs_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $01, 0, 1, 0
     jmp bvs_probe_05
     .align $100, $00
@@ -170,7 +173,7 @@ bvs_passed_05:
 
 ; CASE 6: Backward taken across a page with V=1; N/D remain set.
 .export bvs_probe_06, bvs_good_06, bvs_bad_06, bvs_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $80, 0, 1, 1
     jmp bvs_probe_06
     .align $100, $00
@@ -190,7 +193,7 @@ bvs_passed_06:
 
 ; CASE 7: Maximum positive displacement +127 bytes from PC after operand.
 .export bvs_probe_07, bvs_good_07, bvs_bad_07, bvs_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     SETUP $00, 0, 1, 0
 bvs_probe_07:
     bvs bvs_good_07
@@ -207,7 +210,7 @@ bvs_passed_07:
 
 ; CASE 8: Minimum negative displacement -128 bytes; preserve N/C.
 .export bvs_probe_08, bvs_good_08, bvs_bad_08, bvs_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     SETUP $80, 1, 1, 0
     jmp bvs_probe_08
 bvs_good_08:
