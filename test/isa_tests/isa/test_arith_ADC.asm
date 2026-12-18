@@ -3,6 +3,7 @@
 ; Decimal arithmetic is intentionally deferred. Every case explicitly clears D.
 ; Expected A/C/Z/N/V are constants derived from 8-bit binary addition.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p
 .segment "CODE"
@@ -19,12 +20,13 @@ ok:
 .endmacro
 
 .macro CHECK_ADC value, flags
-    php ; capture C/Z/N/V before the first comparison or load
+    SFX_CHECK $01FF, flags
+    php ; capture C/V before the first comparison or load (N/Z checked by SFX_CHECK)
     sta saved_a
     pla
     sta saved_p
     and #$CB ; N V D Z C; D must remain clear
-    CHECK_A flags
+    CHECK_A ((flags & $7D) + $02)
     lda saved_a
     CHECK_A value
 .endmacro

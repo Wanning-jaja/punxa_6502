@@ -3,6 +3,7 @@
 ; Structure mirrors test_arith_CPY.asm with the roles of X and Y swapped.
 ; Required modes: Immediate ($E0), Zero Page ($E4); Absolute ($EC) also sampled.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -47,8 +48,9 @@ ok:
 .endmacro
 
 .macro CHECK_CPX value_x, value_a, flags
+    SFX_CHECK $01FF, flags
     sta saved_a
-    php ; capture comparison status before any checking helper changes it
+    php ; capture status before any other checking helper (N/Z checked by SFX_CHECK)
     txa
     sta saved_x
     tya
@@ -61,7 +63,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags ; full saved status, fixed NMOS expectations
+    CHECK_A ((flags & $7D) + $02) ; full saved status, fixed NMOS expectations
     lda #2
     sta check_stage
     lda saved_x

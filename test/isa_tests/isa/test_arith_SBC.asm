@@ -2,6 +2,7 @@
 ; SY6500/MCS6500 Programming Manual, sections 2.2.2 and 2.2.3.
 ; ATmega SBC supplies boundary/borrow scenarios, not its carry convention.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -45,8 +46,9 @@ ok:
 .endmacro
 
 .macro CHECK_SBC value, flags, index_x, index_y
+    SFX_CHECK $01FF, flags
     sta saved_a
-    php ; capture C/Z/N/V before CMP; never use SBC as its own checker
+    php ; capture C/V before CMP (N/Z checked by SFX_CHECK); never use SBC as its own checker
     CHECK_A value ; compare live A before an 8-bit load could hide width errors
     stx saved_x
     sty saved_y
@@ -57,7 +59,7 @@ ok:
     lda #1
     sta check_stage
     lda saved_p
-    CHECK_A flags ; full PHP byte: includes D=0 and initial I=0
+    CHECK_A ((flags & $7D) + $02) ; full PHP byte: includes D=0 and initial I=0
     lda #3
     sta check_stage
     lda saved_x

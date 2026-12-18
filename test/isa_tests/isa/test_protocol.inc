@@ -24,14 +24,19 @@ final_result = $2004
 ; target and before that check's first PHP (a PHP would overwrite the slot).
 ; slot: $0100+SP while the target runs, armed with SFX_CANARY beforehand.
 ; SFX_CHECK compares N/Z with the expected status by branches, then requires
-; DEC slot to give zero. Only N/Z and the slot change; afterwards N=0 and
-; Z=1, so a following PHP check compares the status with
-; ((status & $7D) + $02). No JSR, PLP or saved state.
+; DEC slot (INC slot in a file that defines SFX_USE_INC) to give zero. Only
+; N/Z and the slot change; afterwards N=0 and Z=1, so a following PHP check
+; compares the status with ((status & $7D) + $02). No JSR, PLP or saved state.
+; SFX_USE_INC is for the DEC test, which must not rely on DEC to check itself.
 ; Limitation: only a write of a value other than SFX_CANARY is detected. A
-; stray push of a register that holds $01 at that point (for example A=$01
-; in some accumulator cases) leaves the slot unchanged and is not detected.
+; stray push of a register that holds the canary ($01, or $FF with
+; SFX_USE_INC) at that point leaves the slot unchanged and is not detected.
 ; ---------------------------------------------------------------------------
+.ifndef SFX_USE_INC
 SFX_CANARY = $01 ; DEC gives zero
+.else
+SFX_CANARY = $FF ; INC gives zero
+.endif
 
 .macro SFX_ARM slot
     lda #SFX_CANARY
@@ -41,7 +46,11 @@ SFX_CANARY = $01 ; DEC gives zero
 ; Slot only, for checks whose N/Z are verified elsewhere.
 .macro SFX_SLOT slot
     .local ok
+    .ifndef SFX_USE_INC
     dec slot
+    .else
+    inc slot
+    .endif
     beq ok
     jmp fail
 ok:
@@ -59,7 +68,11 @@ ok:
     .else
         beq bad
     .endif
+    .ifndef SFX_USE_INC
     dec slot
+    .else
+    inc slot
+    .endif
     beq ok
 bad:
     jmp fail

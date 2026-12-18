@@ -1,10 +1,13 @@
 ; NMOS 6502 DEC: M=(M-1)&$FF; set N/Z, preserve A/X/Y/SP/C/V/D/I.
 ; Four forms: C6 zp, D6 zp,X, CE abs, DE abs,X. No accumulator form.
 ; ATmega DEC supplies value/zero/sign/wrap patterns; INC supplies memory guards.
-; Fixed expectations; no DEC-generated expected values. PHP precedes comparisons.
+; Fixed expectations; no DEC-generated expected values. SFX_CHECK (N/Z branches,
+; stack slot by INC, never DEC) runs first; PHP precedes all other comparisons.
 ; All helper writes are outside the target/guard/sentinel locations.
 ; I=0 is the simulator startup convention; reset/I=1 are not tested.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
+SFX_USE_INC = 1 ; this file tests DEC: check with INC
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -60,7 +63,10 @@ ok:
     ldy #seed_y ; seed N/Z without changing A/X or the target memory
 .endmacro
 
-.macro CAPTURE_STATE
+; sfx_status repeats the expected flags given to the CHECK_DEC line of the
+; same case (macros cannot share a constant): keep the two values equal.
+.macro CAPTURE_STATE sfx_status
+    SFX_CHECK $01FF, sfx_status ; first after the target: branches and INC only
     sta saved_a
     stx saved_x
     sty saved_y
@@ -79,7 +85,7 @@ ok:
     lda #2
     sta check_stage
     lda saved_p
-    CHECK_A flags ; full fixed status byte, including C/V/D/I preservation
+    CHECK_A ((flags & $7D) + $02) ; full fixed status byte, including C/V/D/I preservation
     lda #3
     sta check_stage
     lda saved_a
@@ -117,7 +123,7 @@ start:
 dec_probe_01:
     dec $40
 dec_after_01:
-    CAPTURE_STATE
+    CAPTURE_STATE $71
 dec_captured_01:
     CHECK_DEC $0040, $01, $71, $80, $00, $0042, $0140
 dec_passed_01:
@@ -130,7 +136,7 @@ dec_passed_01:
 dec_probe_02:
     dec $41
 dec_after_02:
-    CAPTURE_STATE
+    CAPTURE_STATE $33
 dec_captured_02:
     CHECK_DEC $0041, $00, $33, $02, $80, $0043, $0141
 dec_passed_02:
@@ -144,7 +150,7 @@ dec_passed_02:
 dec_probe_03:
     dec $FF,x
 dec_after_03:
-    CAPTURE_STATE
+    CAPTURE_STATE $F8
 dec_captured_03:
     CHECK_DEC $0001, $FF, $F8, $02, $00, $00FF, $0101
 dec_passed_03:
@@ -157,7 +163,7 @@ dec_passed_03:
 dec_probe_04:
     dec $1000
 dec_after_04:
-    CAPTURE_STATE
+    CAPTURE_STATE $79
 dec_captured_04:
     CHECK_DEC $1000, $7F, $79, $02, $80, $1002, $0000
 dec_passed_04:
@@ -171,7 +177,7 @@ dec_passed_04:
 dec_probe_05:
     dec $12FF,x
 dec_after_05:
-    CAPTURE_STATE
+    CAPTURE_STATE $B0
 dec_captured_05:
     CHECK_DEC $1300, $80, $B0, $01, $00, $1200, $1302
 dec_passed_05:
@@ -184,7 +190,7 @@ dec_passed_05:
 dec_probe_06:
     dec $1100
 dec_after_06:
-    CAPTURE_STATE
+    CAPTURE_STATE $B9
 dec_captured_06:
     CHECK_DEC $1100, $FE, $B9, $80, $00, $1102, $0000
 dec_passed_06:
@@ -197,7 +203,7 @@ dec_passed_06:
 dec_probe_07:
     dec $40,x
 dec_after_07:
-    CAPTURE_STATE
+    CAPTURE_STATE $3A
 dec_captured_07:
     CHECK_DEC $0042, $00, $3A, $02, $80, $0040, $0142
 dec_passed_07:
@@ -211,7 +217,7 @@ dec_passed_07:
 dec_probe_08:
     dec $13FF,x
 dec_after_08:
-    CAPTURE_STATE
+    CAPTURE_STATE $F1
 dec_captured_08:
     CHECK_DEC $1401, $FF, $F1, $02, $00, $1301, $13FF
 dec_passed_08:

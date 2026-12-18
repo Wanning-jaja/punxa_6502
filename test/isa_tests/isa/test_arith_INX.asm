@@ -1,6 +1,7 @@
 ; NMOS 6502 INX: formal self-checking Phase A2 test.
 ; Expectations are fixed constants, never calculated with the target instruction.
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p, saved_x
 .segment "CODE"
@@ -41,11 +42,12 @@ ok:
     lda #value
 .endmacro
 .macro CHECK_X value, status
+    SFX_CHECK $01FF, status
     php
     stx saved_x
     pla
     sta saved_p
-    CHECK_BYTE status
+    CHECK_BYTE ((status & $7D) + $02)
     lda saved_x
     CHECK_BYTE value
 .endmacro

@@ -1,10 +1,12 @@
 ; NMOS 6502 INY ($C8, implied): Y=(Y+1)&$FF; update N/Z only.
 ; ATmega INC supplies ordinary/zero/sign/wrap scenario patterns, not flag rules.
 ; Fixed expectations; never use INY itself to calculate an expected value.
-; Helpers follow formal DEX/LDY tests. PHP precedes every flag-changing check.
+; Helpers follow formal DEX/LDY tests. SFX_CHECK (N/Z branches, stack slot)
+; runs first; PHP precedes every other flag-changing check.
 ; Live CPY equality supplements STY: an 8-bit store can hide an over-wide Y.
 ; C/V/D are varied; I stays at the simulator's initial zero (not reset testing).
 .setcpu "6502"
+SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -54,7 +56,10 @@ ok:
     ldx #seed_x ; seed opposing N/Z without changing A/Y/C/V/D
 .endmacro
 
-.macro CAPTURE_STATE
+; sfx_status repeats the expected flags given to the CHECK_INY line of the
+; same case (macros cannot share a constant): keep the two values equal.
+.macro CAPTURE_STATE sfx_status
+    SFX_CHECK $01FF, sfx_status ; first after the target: branches and DEC only
     sta saved_a
     stx saved_x
     sty saved_y
@@ -78,7 +83,7 @@ y_ok:
     lda #2
     sta check_stage
     lda saved_p
-    CHECK_A flags ; full byte: N/V/1/B/D/I/Z/C, with I=0
+    CHECK_A ((flags & $7D) + $02) ; full byte: N/V/1/B/D/I/Z/C, with I=0
     lda #3
     sta check_stage
     lda saved_a
@@ -109,7 +114,7 @@ start:
 iny_probe_01:
     iny
 iny_after_01:
-    CAPTURE_STATE
+    CAPTURE_STATE $79
 iny_captured_01:
     CHECK_INY $01, $79, $00
 iny_passed_01:
@@ -121,7 +126,7 @@ iny_passed_01:
 iny_probe_02:
     iny
 iny_after_02:
-    CAPTURE_STATE
+    CAPTURE_STATE $30
 iny_captured_02:
     CHECK_INY $02, $30, $80
 iny_passed_02:
@@ -133,7 +138,7 @@ iny_passed_02:
 iny_probe_03:
     iny
 iny_after_03:
-    CAPTURE_STATE
+    CAPTURE_STATE $31
 iny_captured_03:
     CHECK_INY $7F, $31, $80
 iny_passed_03:
@@ -145,7 +150,7 @@ iny_passed_03:
 iny_probe_04:
     iny
 iny_after_04:
-    CAPTURE_STATE
+    CAPTURE_STATE $F0
 iny_captured_04:
     CHECK_INY $80, $F0, $00
 iny_passed_04:
@@ -157,7 +162,7 @@ iny_passed_04:
 iny_probe_05:
     iny
 iny_after_05:
-    CAPTURE_STATE
+    CAPTURE_STATE $B8
 iny_captured_05:
     CHECK_INY $FF, $B8, $00
 iny_passed_05:
@@ -169,7 +174,7 @@ iny_passed_05:
 iny_probe_06:
     iny
 iny_after_06:
-    CAPTURE_STATE
+    CAPTURE_STATE $7B
 iny_captured_06:
     CHECK_INY $00, $7B, $80
 iny_passed_06:
