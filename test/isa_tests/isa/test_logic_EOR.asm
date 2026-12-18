@@ -2,7 +2,6 @@
 ; Eight modes; fixed XOR results (never computed with EOR) and full status byte.
 ; Structure follows test_logic_ORA.asm; ATmega EOR supplies pattern ideas only.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -88,7 +87,7 @@ start:
 
 ; CASE 1: Immediate complementary $55^$AA=$FF; sets N, preserves C/V/D=1.
 .export eor_probe_01, eor_after_01, eor_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $55, $A6, $00, 1, 1, 1
 eor_probe_01:
     eor #$AA
@@ -98,7 +97,7 @@ eor_passed_01:
 
 ; CASE 2: Immediate self-cancel $FF^$FF=$00; clears seeded N, sets Z.
 .export eor_probe_02, eor_after_02, eor_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $FF, $A6, $80, 0, 0, 0
 eor_probe_02:
     eor #$FF
@@ -108,7 +107,7 @@ eor_passed_02:
 
 ; CASE 3: Immediate identity $5A^$00=$5A; clears seeded Z, preserves C.
 .export eor_probe_03, eor_after_03, eor_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $5A, $A6, $00, 1, 0, 0
 eor_probe_03:
     eor #$00
@@ -118,7 +117,7 @@ eor_passed_03:
 
 ; CASE 4: Immediate invert $33^$FF=$CC (differs from OR=$FF and AND=$33).
 .export eor_probe_04, eor_after_04, eor_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $33, $A6, $00, 0, 1, 0
 eor_probe_04:
     eor #$FF
@@ -128,7 +127,7 @@ eor_passed_04:
 
 ; CASE 5: Immediate shared bits cancel $0F^$8F=$80; preserves C/D.
 .export eor_probe_05, eor_after_05, eor_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $0F, $A6, $00, 1, 0, 1
 eor_probe_05:
     eor #$8F
@@ -138,7 +137,7 @@ eor_passed_05:
 
 ; CASE 6: Zero Page $40=$59; $A6^$59=$FF; operand not written back.
 .export eor_probe_06, eor_after_06, eor_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     lda #$59
     sta $40
     SETUP $A6, $A6, $00, 0, 1, 1
@@ -151,7 +150,7 @@ eor_passed_06:
 
 ; CASE 7: zp,X $FF+2 wraps to $01=$C3, not $0101=$11; $C3^$C3=$00.
 .export eor_probe_07, eor_after_07, eor_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     lda #$C3
     sta $01
     lda #$11
@@ -165,7 +164,7 @@ eor_passed_07:
 
 ; CASE 8: Absolute $1000=$0F; $3C^$0F=$33; preserves C/V/D.
 .export eor_probe_08, eor_after_08, eor_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     lda #$0F
     sta $1000
     SETUP $3C, $A6, $80, 1, 1, 1
@@ -178,7 +177,7 @@ eor_passed_08:
 
 ; CASE 9: abs,X $12FF+1 -> $1300=$55, not $1200=$11.
 .export eor_probe_09, eor_after_09, eor_passed_09
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     lda #$55
     sta $1300
     lda #$11
@@ -192,7 +191,7 @@ eor_passed_09:
 
 ; CASE 10: abs,Y $13FF+2 -> $1401=$AA, not $1301=$11; $55^$AA=$FF.
 .export eor_probe_10, eor_after_10, eor_passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     lda #$AA
     sta $1401
     lda #$11
@@ -206,7 +205,7 @@ eor_passed_10:
 
 ; CASE 11: (zp,X) $60+4 -> pointer $64/$65 -> $1500=$F0; $0F^$F0=$FF.
 .export eor_probe_11, eor_after_11, eor_passed_11
-    TEST_CASE 11
+    SFX_TEST_CASE 11
     lda #$00
     sta $64
     sta $60
@@ -227,7 +226,7 @@ eor_passed_11:
 
 ; CASE 12: (zp),Y pointer $16FF+1 crosses page to $1700=$80; $C0^$80=$40.
 .export eor_probe_12, eor_after_12, eor_passed_12
-    TEST_CASE 12
+    SFX_TEST_CASE 12
     lda #$FF
     sta $70
     lda #$16
@@ -245,7 +244,7 @@ eor_passed_12:
 
 ; CASE 13: (zp,X) $FF+1 wraps pointer to $00/$01, not $0100/$0101.
 .export eor_probe_13, eor_after_13, eor_passed_13
-    TEST_CASE 13
+    SFX_TEST_CASE 13
     lda #$00
     sta $00
     sta $0100
@@ -266,7 +265,7 @@ eor_passed_13:
 
 ; CASE 14: (zp,X) pointer at $FF reads its high byte at $00, not $0100.
 .export eor_probe_14, eor_after_14, eor_passed_14
-    TEST_CASE 14
+    SFX_TEST_CASE 14
     lda #$00
     sta $FF
     lda #$18
@@ -287,7 +286,7 @@ eor_passed_14:
 ; CASE 15: (zp),Y pointer high at $FF wraps to $00 before adding Y=1.
 ; $84^$80=$04: bit7 cancels, so N=0 although A and M are both negative.
 .export eor_probe_15, eor_after_15, eor_passed_15
-    TEST_CASE 15
+    SFX_TEST_CASE 15
     lda #$00
     sta $FF
     lda #$18

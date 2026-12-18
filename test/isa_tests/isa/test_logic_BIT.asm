@@ -8,7 +8,6 @@
 ; from M gives a different status byte; Z cases have A and M both non-zero.
 ; Absolute cases put a different decoy byte at the matching zero-page address $40.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -111,7 +110,7 @@ start:
 
 ; CASE 1: zp M=$C0 (N=1,V=1), A=$E0, A&M=$C0 -> Z=0. Seeded N=0,V=0,Z=1; C=1.
 .export bit_probe_01, bit_after_01, bit_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     PLACE zp_operand, $C0
     SETUP $E0, $A6, $00, 1, 0, 0
 bit_probe_01:
@@ -124,7 +123,7 @@ bit_passed_01:
 ; CASE 2: zp M=$3F (N=0,V=0), A=$C0, A&M=$00 -> Z=1. A has bits 7/6 set, so
 ; N/V taken from A would be wrong. Seeded N=1,V=1,Z=0; D=1.
 .export bit_probe_02, bit_after_02, bit_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     PLACE zp_operand, $3F
     SETUP $C0, $A6, $80, 0, 1, 1
 bit_probe_02:
@@ -137,7 +136,7 @@ bit_passed_02:
 ; CASE 3: zp M=$80 (N=1,V=0), A=$7F, A&M=$00 -> Z=1. N comes from M even though
 ; the AND result is zero. Seeded N=0,V=1,Z=0; C=1.
 .export bit_probe_03, bit_after_03, bit_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     PLACE zp_operand, $80
     SETUP $7F, $A6, $01, 1, 1, 0
 bit_probe_03:
@@ -150,7 +149,7 @@ bit_passed_03:
 ; CASE 4: zp M=$40 (N=0,V=1), A=$BF, A&M=$00 -> Z=1. V comes from M while A
 ; bit 6 is clear. I=1 (SEI) must be preserved. Seeded N=1,V=0,Z=0.
 .export bit_probe_04, bit_after_04, bit_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     PLACE zp_operand, $40
     SETUP $BF, $A6, $80, 0, 0, 0
     sei
@@ -165,7 +164,7 @@ bit_passed_04:
 ; CASE 5: zp M=$01 (N=0,V=0), A=$FF, A&M=$01 -> Z=0. N/V from A or from M=$FF
 ; would be wrong. Seeded N=0,V=1,Z=1; C=1, D=1.
 .export bit_probe_05, bit_after_05, bit_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     PLACE zp_operand, $01
     SETUP $FF, $A6, $00, 1, 1, 1
 bit_probe_05:
@@ -181,7 +180,7 @@ bit_passed_05:
 ; CASE 6: abs M=$C1 (N=1,V=1), A=$03, A&M=$01 -> Z=0. Decoy $00.
 ; Seeded N=0,V=0,Z=1; D=1.
 .export bit_probe_06, bit_after_06, bit_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     PLACE zp_operand, $00
     PLACE abs_operand, $C1
     SETUP $03, $A6, $00, 0, 0, 1
@@ -196,7 +195,7 @@ bit_passed_06:
 ; CASE 7: abs M=$80 (N=1,V=0), A=$40, A&M=$00 -> Z=1. A bit 6 is set, so V
 ; from A would be wrong. Decoy $7F. Seeded N=0,V=1,Z=0; C=1, D=1.
 .export bit_probe_07, bit_after_07, bit_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     PLACE zp_operand, $7F
     PLACE abs_operand, $80
     SETUP $40, $A6, $01, 1, 1, 1
@@ -211,7 +210,7 @@ bit_passed_07:
 ; CASE 8: abs M=$7E (N=0,V=1), A=$81, A&M=$00 -> Z=1. I=1 preserved.
 ; Decoy $81. Seeded N=1,V=0,Z=0; C=1.
 .export bit_probe_08, bit_after_08, bit_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     PLACE zp_operand, $81
     PLACE abs_operand, $7E
     SETUP $81, $A6, $80, 1, 0, 0
@@ -228,7 +227,7 @@ bit_passed_08:
 ; CASE 9: abs M=$E7 (N=1,V=1), A=$FF, A&M=$E7 -> Z=0. Decoy $00.
 ; Seeded N=0,V=0,Z=1; C=0, D=0.
 .export bit_probe_09, bit_after_09, bit_passed_09
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     PLACE zp_operand, $00
     PLACE abs_operand, $E7
     SETUP $FF, $A6, $00, 0, 0, 0
@@ -243,7 +242,7 @@ bit_passed_09:
 ; CASE 10: abs M=$00 (N=0,V=0), A=$FF -> Z=1. Decoy $FF.
 ; Seeded N=1,V=1,Z=0; C=1, D=1.
 .export bit_probe_10, bit_after_10, bit_passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     PLACE zp_operand, $FF
     PLACE abs_operand, $00
     SETUP $FF, $A6, $80, 1, 1, 1

@@ -1,7 +1,6 @@
 ; NMOS 6502 INX: formal self-checking Phase A2 test.
 ; Expectations are fixed constants, never calculated with the target instruction.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p, saved_x
 .segment "CODE"
@@ -61,7 +60,7 @@ start:
 
 ; CASE 1: $00 -> $01
 .export probe_1, passed_1
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SEED_P $55, 1, 0, 1
     ldx #$00
 probe_1:
@@ -71,7 +70,7 @@ passed_1:
 
 ; CASE 2: $7E -> $7F
 .export probe_2, passed_2
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SEED_P $55, 1, 0, 1
     ldx #$7E
 probe_2:
@@ -81,7 +80,7 @@ passed_2:
 
 ; CASE 3: $FE -> $FF
 .export probe_3, passed_3
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SEED_P $55, 1, 0, 1
     ldx #$FE
 probe_3:
@@ -91,7 +90,7 @@ passed_3:
 
 ; CASE 4: $FF -> $00
 .export probe_4, passed_4
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SEED_P $55, 1, 0, 1
     ldx #$FF
 probe_4:
@@ -101,7 +100,7 @@ passed_4:
 
 ; CASE 5: $01 -> $02 nonzero even result
 .export probe_5, passed_5
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SEED_P $55, 1, 0, 1
     ldx #$01
 probe_5:
@@ -111,7 +110,7 @@ passed_5:
 
 ; CASE 6: $7F -> $80
 .export probe_6, passed_6
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SEED_P $55, 1, 0, 1
     ldx #$7F
 probe_6:

@@ -2,7 +2,6 @@
 ; C=(Y>=M), Z=(Y==M), N=bit7((Y-M)&$FF); V/D/I remain unchanged.
 ; ATmega CP/CPI supply comparison/preservation patterns, not carry/V semantics.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -95,7 +94,7 @@ start:
 
 ; CASE 1: Immediate $00==$00 with initial C=0; sets C/Z, preserves V/D.
 .export cpy_probe_01, cpy_after_01, cpy_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $00, $55, 0, 1, 1
 cpy_probe_01:
     cpy #$00
@@ -105,7 +104,7 @@ cpy_passed_01:
 
 ; CASE 2: Same equal operands with initial C=1: CPY ignores incoming C.
 .export cpy_probe_02, cpy_after_02, cpy_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $00, $55, 1, 0, 0
 cpy_probe_02:
     cpy #$00
@@ -115,7 +114,7 @@ cpy_passed_02:
 
 ; CASE 3: Immediate $10<$20: clears C/Z, sets N from $F0.
 .export cpy_probe_03, cpy_after_03, cpy_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $10, $00, 1, 0, 0
 cpy_probe_03:
     cpy #$20
@@ -125,7 +124,7 @@ cpy_passed_03:
 
 ; CASE 4: Immediate $20>$10: sets C, clears Z; V stays set.
 .export cpy_probe_04, cpy_after_04, cpy_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $20, $00, 0, 1, 0
 cpy_probe_04:
     cpy #$10
@@ -135,7 +134,7 @@ cpy_passed_04:
 
 ; CASE 5: Immediate $00<$FF, yet wrapped difference=$01 so N=0, C=0.
 .export cpy_probe_05, cpy_after_05, cpy_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $00, $80, 1, 0, 1
 cpy_probe_05:
     cpy #$FF
@@ -145,7 +144,7 @@ cpy_passed_05:
 
 ; CASE 6: Immediate $FF>$00, yet difference=$FF so N=1, C=1.
 .export cpy_probe_06, cpy_after_06, cpy_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $FF, $00, 0, 1, 1
 cpy_probe_06:
     cpy #$00
@@ -155,7 +154,7 @@ cpy_passed_06:
 
 ; CASE 7: Zero Page $FF==$FF sets C/Z, preserving D.
 .export cpy_probe_07, cpy_after_07, cpy_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     lda #$FF
     sta $40
     SETUP $FF, $55, 0, 0, 1
@@ -168,7 +167,7 @@ cpy_passed_07:
 
 ; CASE 8: Zero Page $7F<$80: C=0/N=1; V/D stay set.
 .export cpy_probe_08, cpy_after_08, cpy_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     lda #$80
     sta $41
     SETUP $7F, $00, 1, 1, 1
@@ -181,7 +180,7 @@ cpy_passed_08:
 
 ; CASE 9: Zero Page $80>$7F: C=1/N=0; no signed-overflow update to V.
 .export cpy_probe_09, cpy_after_09, cpy_passed_09
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     lda #$7F
     sta $42
     SETUP $80, $80, 0, 0, 0
@@ -194,7 +193,7 @@ cpy_passed_09:
 
 ; CASE 10: Absolute $80==$80; sets C/Z, preserving V/D.
 .export cpy_probe_10, cpy_after_10, cpy_passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     lda #$80
     sta $1000
     SETUP $80, $55, 0, 1, 1
@@ -207,7 +206,7 @@ cpy_passed_10:
 
 ; CASE 11: Absolute last address $FFFF holds $FF; $7F<$FF gives N=1/C=0.
 .export cpy_probe_11, cpy_after_11, cpy_passed_11
-    TEST_CASE 11
+    SFX_TEST_CASE 11
     lda #$FF
     sta $FFFF
     SETUP $7F, $00, 1, 0, 0
@@ -220,7 +219,7 @@ cpy_passed_11:
 
 ; CASE 12: Absolute $FF>$7F gives N=1/C=1, with V unchanged at 1.
 .export cpy_probe_12, cpy_after_12, cpy_passed_12
-    TEST_CASE 12
+    SFX_TEST_CASE 12
     lda #$7F
     sta $1001
     SETUP $FF, $00, 0, 1, 0

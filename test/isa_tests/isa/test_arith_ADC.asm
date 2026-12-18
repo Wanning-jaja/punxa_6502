@@ -3,7 +3,6 @@
 ; Decimal arithmetic is intentionally deferred. Every case explicitly clears D.
 ; Expected A/C/Z/N/V are constants derived from 8-bit binary addition.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p
 .segment "CODE"
@@ -40,7 +39,7 @@ start:
 
 ; CASE 1: Immediate: $12+$34, C=0
 .export probe_1, passed_1
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     cld
     clc
     lda #$12
@@ -51,7 +50,7 @@ passed_1:
 
 ; CASE 2: Immediate: zero result
 .export probe_2, passed_2
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     cld
     clc
     lda #$00
@@ -62,7 +61,7 @@ passed_2:
 
 ; CASE 3: Immediate: carry-in alone
 .export probe_3, passed_3
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     cld
     sec
     lda #$00
@@ -73,7 +72,7 @@ passed_3:
 
 ; CASE 4: Immediate: $FF+$01 gives carry and zero
 .export probe_4, passed_4
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     cld
     clc
     lda #$FF
@@ -84,7 +83,7 @@ passed_4:
 
 ; CASE 5: Immediate: $FF+$00+C gives carry and zero
 .export probe_5, passed_5
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     cld
     sec
     lda #$FF
@@ -95,7 +94,7 @@ passed_5:
 
 ; CASE 6: Immediate: positive signed overflow ($7F+$01)
 .export probe_6, passed_6
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     cld
     clc
     lda #$7F
@@ -106,7 +105,7 @@ passed_6:
 
 ; CASE 7: Immediate: negative signed overflow ($80+$80)
 .export probe_7, passed_7
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     cld
     clc
     lda #$80
@@ -117,7 +116,7 @@ passed_7:
 
 ; CASE 8: Immediate: mixed signs clear previous V ($80+$7F)
 .export probe_8, passed_8
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     cld
     clc
     lda #$80
@@ -128,7 +127,7 @@ passed_8:
 
 ; CASE 9: Zero Page: $FE+$01
 .export probe_9, passed_9
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     ldx #1
     stx $40
     cld
@@ -141,7 +140,7 @@ passed_9:
 
 ; CASE 10: Zero Page,X: $FF+2 wraps to $01; carry-in
 .export probe_10, passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     ldx #1
     stx $01
     ldx #$11
@@ -157,7 +156,7 @@ passed_10:
 
 ; CASE 11: Absolute: $10+$01 clears previous V
 .export probe_11, passed_11
-    TEST_CASE 11
+    SFX_TEST_CASE 11
     ldx #1
     stx $1000
     cld
@@ -170,7 +169,7 @@ passed_11:
 
 ; CASE 12: Absolute,X: $12FF+1 crosses page; carry-in/out
 .export probe_12, passed_12
-    TEST_CASE 12
+    SFX_TEST_CASE 12
     ldx #1
     stx $1300
     ldx #$11
@@ -186,7 +185,7 @@ passed_12:
 
 ; CASE 13: Absolute,Y: $13FF+2 crosses page; overflow
 .export probe_13, passed_13
-    TEST_CASE 13
+    SFX_TEST_CASE 13
     ldx #$7F
     stx $1401
     ldx #$11
@@ -202,7 +201,7 @@ passed_13:
 
 ; CASE 14: Indexed indirect: ($60,X), pointer $64 -> $1500
 .export probe_14, passed_14
-    TEST_CASE 14
+    SFX_TEST_CASE 14
     ldx #$80
     stx $1500
     ldx #0
@@ -225,7 +224,7 @@ passed_14:
 
 ; CASE 15: Indirect indexed: $16FF+1 crosses page; overflow
 .export probe_15, passed_15
-    TEST_CASE 15
+    SFX_TEST_CASE 15
     ldx #1
     stx $1700
     ldx #$11

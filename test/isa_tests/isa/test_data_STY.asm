@@ -1,7 +1,6 @@
 ; NMOS 6502 STY: zp, zp,X and absolute; source Y and flags are unchanged.
 ; ATmega STS/STD: read-back, source/flags preservation and address guards.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -104,7 +103,7 @@ start:
 
 ; CASE 1: Zero Page typical $55; N stays set although Y is positive.
 .export sty_probe_01, sty_after_01, sty_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $0040, $003F, $0041, $0042, $55, $80, 0, 0, 0
 sty_probe_01:
     sty $40
@@ -114,7 +113,7 @@ sty_passed_01:
 
 ; CASE 2: Zero Page zero must not set Z from the stored byte.
 .export sty_probe_02, sty_after_02, sty_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $0041, $0040, $0042, $0043, $00, $80, 1, 0, 0
 sty_probe_02:
     sty $41
@@ -124,7 +123,7 @@ sty_passed_02:
 
 ; CASE 3: Zero Page $FF; N stays clear and Z/V/D stay set.
 .export sty_probe_03, sty_after_03, sty_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $0042, $0041, $0043, $0044, $FF, $00, 0, 1, 1
 sty_probe_03:
     sty $42
@@ -134,7 +133,7 @@ sty_passed_03:
 
 ; CASE 4: Zero Page,X $40+2 selects $42, leaving unindexed $40 intact.
 .export sty_probe_04, sty_after_04, sty_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $0042, $0041, $0043, $0040, $7F, $02, 1, 0, 0
 sty_probe_04:
     sty $40,x
@@ -144,7 +143,7 @@ sty_passed_04:
 
 ; CASE 5: Zero Page,X $FF+2 wraps to $01, not $0101.
 .export sty_probe_05, sty_after_05, sty_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $0001, $0000, $0002, $0101, $80, $02, 0, 1, 0
 sty_probe_05:
     sty $FF,x
@@ -154,7 +153,7 @@ sty_passed_05:
 
 ; CASE 6: Absolute $1000; $A6 with Z/C/V/D set and N clear.
 .export sty_probe_06, sty_after_06, sty_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $1000, $0FFF, $1001, $1002, $A6, $00, 1, 1, 1
 sty_probe_06:
     sty $1000
@@ -164,7 +163,7 @@ sty_passed_06:
 
 ; CASE 7: Last address $FFFF, guarding $FFFE/$0000 and wrong-page $00FF.
 .export sty_probe_07, sty_after_07, sty_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     SETUP $FFFF, $FFFE, $0000, $00FF, $FF, $80, 0, 0, 0
 sty_probe_07:
     sty $FFFF
@@ -174,7 +173,7 @@ sty_passed_07:
 
 ; CASE 8: Absolute zero at page start $1200, guarding both page sides.
 .export sty_probe_08, sty_after_08, sty_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     SETUP $1200, $11FF, $1201, $1100, $00, $80, 1, 0, 1
 sty_probe_08:
     sty $1200

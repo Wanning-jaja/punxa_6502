@@ -6,7 +6,6 @@
 ; Live CPY equality supplements STY: an 8-bit store can hide an over-wide Y.
 ; C/V/D are varied; I stays at the simulator's initial zero (not reset testing).
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -109,7 +108,7 @@ start:
 
 ; CASE 1: $02->$01 clears seeded Z; preserves C/V=1 and D=0.
 .export dey_probe_01, dey_after_01, dey_captured_01, dey_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $02, $00, 1, 1, 0
 dey_probe_01:
     dey
@@ -121,7 +120,7 @@ dey_passed_01:
 
 ; CASE 2: $01->$00 clears seeded N and sets Z; preserves C=1 and V/D=0.
 .export dey_probe_02, dey_after_02, dey_captured_02, dey_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $01, $80, 1, 0, 0
 dey_probe_02:
     dey
@@ -133,7 +132,7 @@ dey_passed_02:
 
 ; CASE 3: $00->$FF wraps to eight bits, sets N and clears Z; preserves V/D=1.
 .export dey_probe_03, dey_after_03, dey_captured_03, dey_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $00, $00, 0, 1, 1
 dey_probe_03:
     dey
@@ -145,7 +144,7 @@ dey_passed_03:
 
 ; CASE 4: $80->$7F clears N, keeps Z clear; preserves C/V/D=1.
 .export dey_probe_04, dey_after_04, dey_captured_04, dey_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $80, $80, 1, 1, 1
 dey_probe_04:
     dey
@@ -157,7 +156,7 @@ dey_passed_04:
 
 ; CASE 5: $81->$80 sets N and clears Z; C/V/D remain clear.
 .export dey_probe_05, dey_after_05, dey_captured_05, dey_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $81, $00, 0, 0, 0
 dey_probe_05:
     dey
@@ -169,7 +168,7 @@ dey_passed_05:
 
 ; CASE 6: $FF->$FE is negative and nonzero even; keep Z clear, preserve C/D=1.
 .export dey_probe_06, dey_after_06, dey_captured_06, dey_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $FF, $00, 1, 0, 1
 dey_probe_06:
     dey

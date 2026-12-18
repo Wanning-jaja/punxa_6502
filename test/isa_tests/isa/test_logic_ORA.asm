@@ -1,7 +1,6 @@
 ; NMOS 6502 ORA: eight modes; fixed OR results, N/Z and state preservation.
 ; ATmega OR/ORI provide pattern/boundary ideas, not AVR flag semantics.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -78,7 +77,7 @@ start:
 
 ; CASE 1: Immediate complementary $55|$AA=$FF, preserves C/V/D=1.
 .export ora_probe_01, ora_after_01, ora_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $55, $A6, $00, 1, 1, 1
 ora_probe_01:
     ora #$AA
@@ -88,7 +87,7 @@ ora_passed_01:
 
 ; CASE 2: Immediate zero|zero; clears old N and sets Z.
 .export ora_probe_02, ora_after_02, ora_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $00, $A6, $80, 0, 0, 0
 ora_probe_02:
     ora #$00
@@ -98,7 +97,7 @@ ora_passed_02:
 
 ; CASE 3: Immediate identity $55|$00=$55; clears stale Z.
 .export ora_probe_03, ora_after_03, ora_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $55, $A6, $00, 1, 0, 0
 ora_probe_03:
     ora #$00
@@ -108,7 +107,7 @@ ora_passed_03:
 
 ; CASE 4: Immediate all-one operand $33|$FF=$FF, preserves V.
 .export ora_probe_04, ora_after_04, ora_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $33, $A6, $00, 0, 1, 0
 ora_probe_04:
     ora #$FF
@@ -118,7 +117,7 @@ ora_passed_04:
 
 ; CASE 5: Immediate partial bit setting $A0|$0A=$AA, preserves C/D.
 .export ora_probe_05, ora_after_05, ora_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $A0, $A6, $00, 1, 0, 1
 ora_probe_05:
     ora #$0A
@@ -128,7 +127,7 @@ ora_passed_05:
 
 ; CASE 6: Zero Page $40=$59; $A6|$59=$FF.
 .export ora_probe_06, ora_after_06, ora_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     lda #$59
     sta $40
     SETUP $A6, $A6, $00, 0, 1, 1
@@ -140,7 +139,7 @@ ora_passed_06:
 
 ; CASE 7: zp,X $FF+2 wraps to $01=$80, not $0101=$11.
 .export ora_probe_07, ora_after_07, ora_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     lda #$80
     sta $01
     lda #$11
@@ -154,7 +153,7 @@ ora_passed_07:
 
 ; CASE 8: Absolute $1000=$0F; $30|$0F=$3F, preserves C/V/D.
 .export ora_probe_08, ora_after_08, ora_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     lda #$0F
     sta $1000
     SETUP $30, $A6, $80, 1, 1, 1
@@ -166,7 +165,7 @@ ora_passed_08:
 
 ; CASE 9: abs,X $12FF+1 -> $1300=$55, not $1200=$11.
 .export ora_probe_09, ora_after_09, ora_passed_09
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     lda #$55
     sta $1300
     lda #$11
@@ -180,7 +179,7 @@ ora_passed_09:
 
 ; CASE 10: abs,Y $13FF+2 -> $1401=$AA; $55|$AA=$FF.
 .export ora_probe_10, ora_after_10, ora_passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     lda #$AA
     sta $1401
     lda #$11
@@ -194,7 +193,7 @@ ora_passed_10:
 
 ; CASE 11: (zp,X) $60+4 -> pointer $64/$65 -> $1500=$F0.
 .export ora_probe_11, ora_after_11, ora_passed_11
-    TEST_CASE 11
+    SFX_TEST_CASE 11
     lda #$00
     sta $64
     sta $60
@@ -215,7 +214,7 @@ ora_passed_11:
 
 ; CASE 12: (zp),Y pointer $16FF+1 crosses page to $1700=$80.
 .export ora_probe_12, ora_after_12, ora_passed_12
-    TEST_CASE 12
+    SFX_TEST_CASE 12
     lda #$FF
     sta $70
     lda #$16
@@ -233,7 +232,7 @@ ora_passed_12:
 
 ; CASE 13: (zp,X) $FF+1 wraps pointer to $00/$01, not $0100/$0101.
 .export ora_probe_13, ora_after_13, ora_passed_13
-    TEST_CASE 13
+    SFX_TEST_CASE 13
     lda #$00
     sta $00
     sta $0100
@@ -254,7 +253,7 @@ ora_passed_13:
 
 ; CASE 14: (zp,X) pointer at $FF reads its high byte at $00, not $0100.
 .export ora_probe_14, ora_after_14, ora_passed_14
-    TEST_CASE 14
+    SFX_TEST_CASE 14
     lda #$00
     sta $FF
     lda #$18
@@ -274,7 +273,7 @@ ora_passed_14:
 
 ; CASE 15: (zp),Y pointer high at $FF wraps to $00 before adding Y=1.
 .export ora_probe_15, ora_after_15, ora_passed_15
-    TEST_CASE 15
+    SFX_TEST_CASE 15
     lda #$00
     sta $FF
     lda #$18

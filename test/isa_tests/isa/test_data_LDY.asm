@@ -1,7 +1,6 @@
 ; NMOS 6502 LDY: five modes, fixed Y/N/Z and unaffected-state expectations.
 ; ATmega LDI/LDS supply value/address patterns; 6502 LDY updates N/Z.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -87,7 +86,7 @@ start:
 
 ; CASE 1: Immediate typical $55 clears Z; preserves C/V/D=1.
 .export ldy_probe_01, ldy_after_01, ldy_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $AA, $00, 1, 1, 1
 ldy_probe_01:
     ldy #$55
@@ -97,7 +96,7 @@ ldy_passed_01:
 
 ; CASE 2: Immediate zero replaces $FF; clears N and sets Z.
 .export ldy_probe_02, ldy_after_02, ldy_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $FF, $80, 0, 0, 0
 ldy_probe_02:
     ldy #$00
@@ -107,7 +106,7 @@ ldy_passed_02:
 
 ; CASE 3: Immediate $7F clears N, preserving C.
 .export ldy_probe_03, ldy_after_03, ldy_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $00, $80, 1, 0, 0
 ldy_probe_03:
     ldy #$7F
@@ -117,7 +116,7 @@ ldy_passed_03:
 
 ; CASE 4: Immediate $80 sets N and clears Z, preserving V.
 .export ldy_probe_04, ldy_after_04, ldy_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $7F, $00, 0, 1, 0
 ldy_probe_04:
     ldy #$80
@@ -127,7 +126,7 @@ ldy_passed_04:
 
 ; CASE 5: Immediate $FF sets N and clears Z, preserving C/D.
 .export ldy_probe_05, ldy_after_05, ldy_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $00, $00, 1, 0, 1
 ldy_probe_05:
     ldy #$FF
@@ -137,7 +136,7 @@ ldy_passed_05:
 
 ; CASE 6: Zero Page typical $A6; preserves V/D and clears old Z.
 .export ldy_probe_06, ldy_after_06, ldy_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     lda #$A6
     sta $40
     SETUP $59, $00, 0, 1, 1
@@ -149,7 +148,7 @@ ldy_passed_06:
 
 ; CASE 7: Zero Page last byte $FF holds zero; clears old N.
 .export ldy_probe_07, ldy_after_07, ldy_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     lda #$00
     sta $FF
     SETUP $FF, $80, 1, 1, 0
@@ -161,7 +160,7 @@ ldy_passed_07:
 
 ; CASE 8: Zero Page,X $40+2 selects $42=$3C, not $40=$11.
 .export ldy_probe_08, ldy_after_08, ldy_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     lda #$3C
     sta $42
     lda #$11
@@ -175,7 +174,7 @@ ldy_passed_08:
 
 ; CASE 9: Zero Page,X $FF+2 wraps to $01, not $0101.
 .export ldy_probe_09, ldy_after_09, ldy_passed_09
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     lda #$80
     sta $01
     lda #$11
@@ -189,7 +188,7 @@ ldy_passed_09:
 
 ; CASE 10: Absolute $1000 holds $FF; preserves C/D.
 .export ldy_probe_10, ldy_after_10, ldy_passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     lda #$FF
     sta $1000
     SETUP $00, $00, 1, 0, 1
@@ -201,7 +200,7 @@ ldy_passed_10:
 
 ; CASE 11: Absolute,X crosses $12FF+1 to zero at $1300, not $1200.
 .export ldy_probe_11, ldy_after_11, ldy_passed_11
-    TEST_CASE 11
+    SFX_TEST_CASE 11
     lda #$00
     sta $1300
     lda #$11
@@ -215,7 +214,7 @@ ldy_passed_11:
 
 ; CASE 12: Absolute,X crosses $13FF+2 to $1401=$80, not $1301.
 .export ldy_probe_12, ldy_after_12, ldy_passed_12
-    TEST_CASE 12
+    SFX_TEST_CASE 12
     lda #$80
     sta $1401
     lda #$11

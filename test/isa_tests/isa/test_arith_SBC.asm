@@ -2,7 +2,6 @@
 ; SY6500/MCS6500 Programming Manual, sections 2.2.2 and 2.2.3.
 ; ATmega SBC supplies boundary/borrow scenarios, not its carry convention.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -79,7 +78,7 @@ start:
 
 ; CASE 1: Immediate $30-$10, C=1 -> $20, no borrow; clears seeded V.
 .export sbc_probe_01, sbc_after_01, sbc_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $30, 1, $AA, $55, 1
 sbc_probe_01:
     sbc #$10
@@ -89,7 +88,7 @@ sbc_passed_01:
 
 ; CASE 2: Same operands with C=0 subtract one more -> $1F, no borrow.
 .export sbc_probe_02, sbc_after_02, sbc_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $30, 0, $AA, $55, 1
 sbc_probe_02:
     sbc #$10
@@ -99,7 +98,7 @@ sbc_passed_02:
 
 ; CASE 3: Equal operands $55-$55, C=1 -> zero, C=1/Z=1.
 .export sbc_probe_03, sbc_after_03, sbc_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $55, 1, $AA, $55, 1
 sbc_probe_03:
     sbc #$55
@@ -109,7 +108,7 @@ sbc_passed_03:
 
 ; CASE 4: $00-$00 with C=0 -> $FF, borrow due solely to carry-in.
 .export sbc_probe_04, sbc_after_04, sbc_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $00, 0, $AA, $55, 0
 sbc_probe_04:
     sbc #$00
@@ -119,7 +118,7 @@ sbc_passed_04:
 
 ; CASE 5: $00-$01 with C=1 -> $FF, clears C and Z, sets N.
 .export sbc_probe_05, sbc_after_05, sbc_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $00, 1, $AA, $55, 0
 sbc_probe_05:
     sbc #$01
@@ -129,7 +128,7 @@ sbc_passed_05:
 
 ; CASE 6: -128 minus +1 -> $7F, signed overflow, no unsigned borrow.
 .export sbc_probe_06, sbc_after_06, sbc_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $80, 1, $AA, $55, 0
 sbc_probe_06:
     sbc #$01
@@ -139,7 +138,7 @@ sbc_passed_06:
 
 ; CASE 7: +127 minus -1 -> $80, signed overflow with unsigned borrow.
 .export sbc_probe_07, sbc_after_07, sbc_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     SETUP $7F, 1, $AA, $55, 0
 sbc_probe_07:
     sbc #$FF
@@ -149,7 +148,7 @@ sbc_passed_07:
 
 ; CASE 8: $FF-$00, C=1 -> $FF, C stays set; clears seeded V.
 .export sbc_probe_08, sbc_after_08, sbc_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     SETUP $FF, 1, $AA, $55, 1
 sbc_probe_08:
     sbc #$00
@@ -159,7 +158,7 @@ sbc_passed_08:
 
 ; CASE 9: Zero Page $40=$01; $01-$01-1 -> $FF, borrow.
 .export sbc_probe_09, sbc_after_09, sbc_passed_09
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     lda #$01
     sta $40
     SETUP $01, 0, $AA, $55, 0
@@ -171,7 +170,7 @@ sbc_passed_09:
 
 ; CASE 10: zp,X $FF+2 wraps to $01, not $0101; $80-$7F-1 -> $00/V=1.
 .export sbc_probe_10, sbc_after_10, sbc_passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     lda #$7F
     sta $01
     lda #$11
@@ -185,7 +184,7 @@ sbc_passed_10:
 
 ; CASE 11: Absolute $1000=$80; $80-$80 -> zero, clears seeded V.
 .export sbc_probe_11, sbc_after_11, sbc_passed_11
-    TEST_CASE 11
+    SFX_TEST_CASE 11
     lda #$80
     sta $1000
     SETUP $80, 1, $AA, $55, 1
@@ -197,7 +196,7 @@ sbc_passed_11:
 
 ; CASE 12: Absolute,X $12FF+1 -> $1300, not $1200; borrow.
 .export sbc_probe_12, sbc_after_12, sbc_passed_12
-    TEST_CASE 12
+    SFX_TEST_CASE 12
     lda #$01
     sta $1300
     lda #$11
@@ -211,7 +210,7 @@ sbc_passed_12:
 
 ; CASE 13: Absolute,Y $13FF+2 -> $1401; -128-1-1 -> $7E/V=1.
 .export sbc_probe_13, sbc_after_13, sbc_passed_13
-    TEST_CASE 13
+    SFX_TEST_CASE 13
     lda #$01
     sta $1401
     lda #$11
@@ -225,7 +224,7 @@ sbc_passed_13:
 
 ; CASE 14: (zp,X): ($60+4) -> $1500=$20, not unindexed pointer $1600.
 .export sbc_probe_14, sbc_after_14, sbc_passed_14
-    TEST_CASE 14
+    SFX_TEST_CASE 14
     lda #$00
     sta $64
     sta $60
@@ -246,7 +245,7 @@ sbc_passed_14:
 
 ; CASE 15: (zp),Y: $16FF+2 -> $1701=$80, not $1601; +127-(-128).
 .export sbc_probe_15, sbc_after_15, sbc_passed_15
-    TEST_CASE 15
+    SFX_TEST_CASE 15
     lda #$FF
     sta $70
     lda #$16

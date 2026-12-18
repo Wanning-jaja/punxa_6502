@@ -2,7 +2,6 @@
 ; Fixed expectations follow the SY6500/MCS6500 Programming Manual.
 ; I remains zero; PHP's B/unused bits are checked as its stack representation.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p
 .segment "CODE"
@@ -44,7 +43,7 @@ start:
 
 ; CASE 1: Immediate equal
 .export probe_1, passed_1
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     cld
     clc
     lda #0
@@ -58,7 +57,7 @@ passed_1:
 
 ; CASE 2: Immediate unsigned greater, negative difference
 .export probe_2, passed_2
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     cld
     clc
     lda #0
@@ -72,7 +71,7 @@ passed_2:
 
 ; CASE 3: Immediate less, borrow
 .export probe_3, passed_3
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     cld
     clc
     lda #0
@@ -87,7 +86,7 @@ passed_3:
 
 ; CASE 4: Zero Page: $00 < $FF, positive wrapped difference
 .export probe_4, passed_4
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     ldx #$FF
     stx $40
     cld
@@ -103,7 +102,7 @@ passed_4:
 
 ; CASE 5: Zero Page,X: $FF+2 wraps to $01
 .export probe_5, passed_5
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     ldx #$80
     stx $01
     ldx #$11
@@ -122,7 +121,7 @@ passed_5:
 
 ; CASE 6: Absolute greater
 .export probe_6, passed_6
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     ldx #$55
     stx $1000
     cld
@@ -138,7 +137,7 @@ passed_6:
 
 ; CASE 7: Absolute,X page carry
 .export probe_7, passed_7
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     ldx #1
     stx $1300
     ldx #$11
@@ -157,7 +156,7 @@ passed_7:
 
 ; CASE 8: Absolute,Y page carry
 .export probe_8, passed_8
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     ldx #$7F
     stx $1401
     ldx #$11
@@ -176,7 +175,7 @@ passed_8:
 
 ; CASE 9: Indexed indirect equal; V stays set
 .export probe_9, passed_9
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     ldx #$80
     stx $1500
     ldx #0
@@ -197,7 +196,7 @@ passed_9:
 
 ; CASE 10: Indirect indexed page carry; D stays set
 .export probe_10, passed_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     ldx #0
     stx $1700
     ldx #$FF

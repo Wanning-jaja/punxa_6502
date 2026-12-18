@@ -1,7 +1,6 @@
 ; NMOS 6502 INC: formal self-checking Phase A2 test.
 ; Expectations are fixed constants, never calculated with the target instruction.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_p, saved_x
 .segment "CODE"
@@ -70,7 +69,7 @@ start:
 
 ; CASE 1: Zero Page ordinary
 .export probe_1, passed_1
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     ldx #$00
     stx $0040
     ldx #$22
@@ -87,7 +86,7 @@ passed_1:
 
 ; CASE 2: Zero Page,X wraps $FF+2 -> $01
 .export probe_2, passed_2
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     ldx #$7E
     stx $0001
     ldx #$22
@@ -105,7 +104,7 @@ passed_2:
 
 ; CASE 3: Absolute sign boundary
 .export probe_3, passed_3
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     ldx #$7F
     stx $1000
     ldx #$22
@@ -122,7 +121,7 @@ passed_3:
 
 ; CASE 4: Absolute,X page carry
 .export probe_4, passed_4
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     ldx #$FE
     stx $1300
     ldx #$22
@@ -140,7 +139,7 @@ passed_4:
 
 ; CASE 5: Zero Page $FF wraps to zero; D unaffected
 .export probe_5, passed_5
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     ldx #$FF
     stx $0041
     ldx #$22

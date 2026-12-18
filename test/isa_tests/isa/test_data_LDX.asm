@@ -2,7 +2,6 @@
 ; Expected behavior: SY6500/MCS6500 Programming Manual, section 7.0.
 ; Each scenario changes X and checks N/Z before any comparison can clobber them.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, actual_x, saved_p, check_stage
 .segment "CODE"
@@ -57,7 +56,7 @@ start:
 
 ; CASE 1: Immediate typical $55; clears Z
 .export ldx_probe_01, ldx_after_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     ; Start X at a different value; seed N/Z opposite to the expected result.
     lda #$AA
     tax
@@ -69,7 +68,7 @@ ldx_after_01:
 
 ; CASE 2: Immediate $00; clears N and sets Z
 .export ldx_probe_02, ldx_after_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     ; Start X at a different value; seed N/Z opposite to the expected result.
     lda #$FF
     tax
@@ -81,7 +80,7 @@ ldx_after_02:
 
 ; CASE 3: Immediate $7F; clears N
 .export ldx_probe_03, ldx_after_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     ; Start X at a different value; seed N/Z opposite to the expected result.
     lda #$80
     tax
@@ -93,7 +92,7 @@ ldx_after_03:
 
 ; CASE 4: Immediate $80; sets N and clears Z
 .export ldx_probe_04, ldx_after_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     ; Start X at a different value; seed N/Z opposite to the expected result.
     lda #$7F
     tax
@@ -105,7 +104,7 @@ ldx_after_04:
 
 ; CASE 5: Immediate $FF; sets N and clears Z
 .export ldx_probe_05, ldx_after_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     ; Start X at a different value; seed N/Z opposite to the expected result.
     lda #$00
     tax
@@ -117,7 +116,7 @@ ldx_after_05:
 
 ; CASE 6: Zero Page $40 holds $A6
 .export ldx_probe_06, ldx_after_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     lda #$A6
     sta $40
     ; Start X at a different value; seed N/Z opposite to the expected result.
@@ -131,7 +130,7 @@ ldx_after_06:
 
 ; CASE 7: Zero Page zero clears N and sets Z
 .export ldx_probe_07, ldx_after_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     lda #0
     sta $41
     ; Start X at a different value; seed N/Z opposite to the expected result.
@@ -145,7 +144,7 @@ ldx_after_07:
 
 ; CASE 8: Zero Page,Y selects $42 with Y=2
 .export ldx_probe_08, ldx_after_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     lda #$11
     sta $40
     lda #$3C
@@ -162,7 +161,7 @@ ldx_after_08:
 
 ; CASE 9: Zero Page,Y wraps $FF+2 to $01
 .export ldx_probe_09, ldx_after_09
-    TEST_CASE 9
+    SFX_TEST_CASE 9
     lda #$80
     sta $01
     lda #$11
@@ -179,7 +178,7 @@ ldx_after_09:
 
 ; CASE 10: Absolute typical $55 at $1000
 .export ldx_probe_10, ldx_after_10
-    TEST_CASE 10
+    SFX_TEST_CASE 10
     lda #$55
     sta $1000
     ; Start X at a different value; seed N/Z opposite to the expected result.
@@ -193,7 +192,7 @@ ldx_after_10:
 
 ; CASE 11: Absolute zero clears N and sets Z
 .export ldx_probe_11, ldx_after_11
-    TEST_CASE 11
+    SFX_TEST_CASE 11
     lda #0
     sta $1001
     ; Start X at a different value; seed N/Z opposite to the expected result.
@@ -207,7 +206,7 @@ ldx_after_11:
 
 ; CASE 12: Absolute $FF sets N and clears Z
 .export ldx_probe_12, ldx_after_12
-    TEST_CASE 12
+    SFX_TEST_CASE 12
     lda #$FF
     sta $1002
     ; Start X at a different value; seed N/Z opposite to the expected result.
@@ -221,7 +220,7 @@ ldx_after_12:
 
 ; CASE 13: Absolute,Y selects $1102 with Y=2
 .export ldx_probe_13, ldx_after_13
-    TEST_CASE 13
+    SFX_TEST_CASE 13
     lda #$11
     sta $1100
     lda #$7F
@@ -238,7 +237,7 @@ ldx_after_13:
 
 ; CASE 14: Absolute,Y crosses $12FF+1 to $1300
 .export ldx_probe_14, ldx_after_14
-    TEST_CASE 14
+    SFX_TEST_CASE 14
     lda #$11
     sta $1200
     lda #$80
@@ -255,7 +254,7 @@ ldx_after_14:
 
 ; CASE 15: Absolute,Y crosses $12FF+2 to zero at $1301
 .export ldx_probe_15, ldx_after_15
-    TEST_CASE 15
+    SFX_TEST_CASE 15
     lda #$11
     sta $1201
     lda #0

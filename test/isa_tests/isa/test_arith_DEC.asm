@@ -1,16 +1,45 @@
 ; NMOS 6502 DEC: M=(M-1)&$FF; set N/Z, preserve A/X/Y/SP/C/V/D/I.
 ; Four forms: C6 zp, D6 zp,X, CE abs, DE abs,X. No accumulator form.
 ; ATmega DEC supplies value/zero/sign/wrap patterns; INC supplies memory guards.
-; Fixed expectations; no DEC-generated expected values. SFX_CHECK (N/Z branches,
-; stack slot by INC, never DEC) runs first; PHP precedes all other comparisons.
+; Fixed expectations; no DEC-generated expected values. SFX_CHECK_INC (N/Z
+; branches, stack slot by INC, never DEC) runs first; PHP precedes all other
+; comparisons.
 ; All helper writes are outside the target/guard/sentinel locations.
 ; I=0 is the simulator startup convention; reset/I=1 are not tested.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
-SFX_USE_INC = 1 ; this file tests DEC: check with INC
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
+
+; Stack side-effect check with the contract of SFX_CHECK (test_protocol.inc),
+; but the slot is checked with INC, never DEC: canary $FF, so INC gives zero.
+SFX_CANARY_INC = $FF
+
+; Arm $01FF with SFX_CANARY_INC, then record the case (SP=$FF at the target).
+.macro SFX_TEST_CASE_INC number
+    lda #SFX_CANARY_INC
+    sta $01FF
+    TEST_CASE number
+.endmacro
+
+.macro SFX_CHECK_INC slot, status
+    .local bad, ok
+    .if status & $80
+    bpl bad
+    .else
+    bmi bad
+    .endif
+    .if status & $02
+    bne bad
+    .else
+    beq bad
+    .endif
+    inc slot
+    beq ok
+bad:
+    jmp fail
+ok:
+.endmacro
 
 saved_a = $2010
 saved_x = $2011
@@ -66,7 +95,7 @@ ok:
 ; sfx_status repeats the expected flags given to the CHECK_DEC line of the
 ; same case (macros cannot share a constant): keep the two values equal.
 .macro CAPTURE_STATE sfx_status
-    SFX_CHECK $01FF, sfx_status ; first after the target: branches and INC only
+    SFX_CHECK_INC $01FF, sfx_status ; first after the target: branches and INC only
     sta saved_a
     stx saved_x
     sty saved_y
@@ -117,7 +146,7 @@ start:
 
 ; CASE 1: C6 Zero Page, $0040: $02->$01; clear Z, preserve C/V.
 .export dec_probe_01, dec_after_01, dec_captured_01, dec_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE_INC 1
     INIT_MEMORY $0040, $02, $0042, $0140
     SETUP $80, $00, 1, 1, 0
 dec_probe_01:
@@ -130,7 +159,7 @@ dec_passed_01:
 
 ; CASE 2: C6 Zero Page, $0041: $01->$00; clear N, set Z, preserve C.
 .export dec_probe_02, dec_after_02, dec_captured_02, dec_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE_INC 2
     INIT_MEMORY $0041, $01, $0043, $0141
     SETUP $02, $80, 1, 0, 0
 dec_probe_02:
@@ -144,7 +173,7 @@ dec_passed_02:
 ; CASE 3: D6 Zero Page,X, $FF+$02 wraps to $0001; $00->$FF, N=1/Z=0.
 ; $00FF catches ignoring X; $0101 catches missing zero-page address wrap.
 .export dec_probe_03, dec_after_03, dec_captured_03, dec_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE_INC 3
     INIT_MEMORY $0001, $00, $00FF, $0101
     SETUP $02, $00, 0, 1, 1
 dec_probe_03:
@@ -157,7 +186,7 @@ dec_passed_03:
 
 ; CASE 4: CE Absolute, $1000: $80->$7F; clear N, preserve C/V/D.
 .export dec_probe_04, dec_after_04, dec_captured_04, dec_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE_INC 4
     INIT_MEMORY $1000, $80, $1002, $0000
     SETUP $02, $80, 1, 1, 1
 dec_probe_04:
@@ -171,7 +200,7 @@ dec_passed_04:
 ; CASE 5: DE Absolute,X, $12FF+$01 crosses to $1300; $81->$80, N=1/Z=0.
 ; $1200 catches a lost page carry; the lower guard also protects $12FF.
 .export dec_probe_05, dec_after_05, dec_captured_05, dec_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE_INC 5
     INIT_MEMORY $1300, $81, $1200, $1302
     SETUP $01, $00, 0, 0, 0
 dec_probe_05:
@@ -184,7 +213,7 @@ dec_passed_05:
 
 ; CASE 6: CE Absolute, $1100: $FF->$FE; nonzero even result keeps Z clear.
 .export dec_probe_06, dec_after_06, dec_captured_06, dec_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE_INC 6
     INIT_MEMORY $1100, $FF, $1102, $0000
     SETUP $80, $00, 1, 0, 1
 dec_probe_06:
@@ -197,7 +226,7 @@ dec_passed_06:
 
 ; CASE 7: D6 Zero Page,X, $40+$02 selects $0042; $01->$00, Z=1/N=0.
 .export dec_probe_07, dec_after_07, dec_captured_07, dec_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE_INC 7
     INIT_MEMORY $0042, $01, $0040, $0142
     SETUP $02, $80, 0, 0, 1
 dec_probe_07:
@@ -211,7 +240,7 @@ dec_passed_07:
 ; CASE 8: DE Absolute,X, $13FF+$02 crosses to $1401; $00->$FF, N=1/Z=0.
 ; $1301 catches missing page carry; $13FF catches ignoring X.
 .export dec_probe_08, dec_after_08, dec_captured_08, dec_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE_INC 8
     INIT_MEMORY $1401, $00, $1301, $13FF
     SETUP $02, $00, 1, 1, 0
 dec_probe_08:

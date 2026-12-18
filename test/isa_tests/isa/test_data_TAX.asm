@@ -1,7 +1,6 @@
 ; NMOS 6502 TAX: A -> X; sets N/Z, preserves A/Y/SP/C/V/D/I.
 ; ATmega MOV supplies the transfer/source-preservation pattern, not flag rules.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -91,7 +90,7 @@ start:
 
 ; CASE 1: zero replaces $FF; clears N, sets Z; preserves C/V/D=1.
 .export tax_probe_01, tax_after_01, tax_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $00, $FF, $80, 1, 1, 1
 tax_probe_01:
     tax
@@ -101,7 +100,7 @@ tax_passed_01:
 
 ; CASE 2: $01 replaces $80; clears preexisting Z; C/V/D remain zero.
 .export tax_probe_02, tax_after_02, tax_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $01, $80, $00, 0, 0, 0
 tax_probe_02:
     tax
@@ -111,7 +110,7 @@ tax_passed_02:
 
 ; CASE 3: largest positive byte $7F clears N; C remains set.
 .export tax_probe_03, tax_after_03, tax_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $7F, $00, $80, 1, 0, 0
 tax_probe_03:
     tax
@@ -121,7 +120,7 @@ tax_passed_03:
 
 ; CASE 4: $80 sets N and clears Z; V remains set.
 .export tax_probe_04, tax_after_04, tax_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $80, $7F, $00, 0, 1, 0
 tax_probe_04:
     tax
@@ -131,7 +130,7 @@ tax_passed_04:
 
 ; CASE 5: $FF sets N, clears Z and preserves C/D with V clear.
 .export tax_probe_05, tax_after_05, tax_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $FF, $00, $00, 1, 0, 1
 tax_probe_05:
     tax
@@ -141,7 +140,7 @@ tax_passed_05:
 
 ; CASE 6: typical alternating bits $55 clear N; V/D remain set.
 .export tax_probe_06, tax_after_06, tax_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $55, $AA, $80, 0, 1, 1
 tax_probe_06:
     tax

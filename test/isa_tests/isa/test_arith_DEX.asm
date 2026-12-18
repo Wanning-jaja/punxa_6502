@@ -1,7 +1,6 @@
 ; NMOS 6502 DEX: X=(X-1)&$FF; sets N/Z, preserves A/Y/SP/C/V/D/I.
 ; ATmega DEC supplies ordinary/zero/sign/wrap scenarios; DEX does not update V.
 .setcpu "6502"
-SFX_ENABLED = 1 ; TEST_CASE arms $01FF
 .include "test_protocol.inc"
 .export start, end, saved_a, saved_x, saved_y, saved_p, saved_sp, check_stage
 .segment "CODE"
@@ -90,7 +89,7 @@ start:
 
 ; CASE 1: Ordinary $02->$01, clears Z; preserves C/V.
 .export dex_probe_01, dex_after_01, dex_passed_01
-    TEST_CASE 1
+    SFX_TEST_CASE 1
     SETUP $02, $00, 1, 1, 0
 dex_probe_01:
     dex
@@ -100,7 +99,7 @@ dex_passed_01:
 
 ; CASE 2: $03->$02, nonzero even result must have Z=0 (INX defect control).
 .export dex_probe_02, dex_after_02, dex_passed_02
-    TEST_CASE 2
+    SFX_TEST_CASE 2
     SETUP $03, $00, 0, 0, 1
 dex_probe_02:
     dex
@@ -110,7 +109,7 @@ dex_passed_02:
 
 ; CASE 3: $01->$00 sets Z, clears seeded N and preserves C.
 .export dex_probe_03, dex_after_03, dex_passed_03
-    TEST_CASE 3
+    SFX_TEST_CASE 3
     SETUP $01, $80, 1, 0, 0
 dex_probe_03:
     dex
@@ -120,7 +119,7 @@ dex_passed_03:
 
 ; CASE 4: $00->$FF wraps to eight bits, sets N and clears Z; preserves V/D.
 .export dex_probe_04, dex_after_04, dex_passed_04
-    TEST_CASE 4
+    SFX_TEST_CASE 4
     SETUP $00, $00, 0, 1, 1
 dex_probe_04:
     dex
@@ -130,7 +129,7 @@ dex_passed_04:
 
 ; CASE 5: $80->$7F crosses signed boundary; V stays at its seeded one.
 .export dex_probe_05, dex_after_05, dex_passed_05
-    TEST_CASE 5
+    SFX_TEST_CASE 5
     SETUP $80, $80, 1, 1, 1
 dex_probe_05:
     dex
@@ -140,7 +139,7 @@ dex_passed_05:
 
 ; CASE 6: $81->$80 sets N, clears Z; V stays clear.
 .export dex_probe_06, dex_after_06, dex_passed_06
-    TEST_CASE 6
+    SFX_TEST_CASE 6
     SETUP $81, $00, 0, 0, 0
 dex_probe_06:
     dex
@@ -150,7 +149,7 @@ dex_passed_06:
 
 ; CASE 7: $FF->$FE, negative nonzero even result keeps Z clear.
 .export dex_probe_07, dex_after_07, dex_passed_07
-    TEST_CASE 7
+    SFX_TEST_CASE 7
     SETUP $FF, $00, 1, 0, 1
 dex_probe_07:
     dex
@@ -160,7 +159,7 @@ dex_passed_07:
 
 ; CASE 8: $7F->$7E clears N, leaves Z clear and preserves V.
 .export dex_probe_08, dex_after_08, dex_passed_08
-    TEST_CASE 8
+    SFX_TEST_CASE 8
     SETUP $7F, $80, 0, 1, 0
 dex_probe_08:
     dex

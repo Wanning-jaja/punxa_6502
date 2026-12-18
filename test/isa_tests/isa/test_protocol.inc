@@ -11,68 +11,54 @@ final_result = $2004
 ; Record the scenario BEFORE setup or the instruction under test.
 .macro TEST_CASE number
     .assert number >= 1 .and number <= 255, error, "case must fit in one byte"
-    .ifndef SFX_ENABLED
-    .else
-    SFX_ARM $01FF ; files whose targets run with SP=$FF
-    .endif
-    lda #number ; A and N/Z end exactly as before
+    lda #number
     sta test_case
 .endmacro
 
 ; ---------------------------------------------------------------------------
-; Stack side-effect check, run by each test's own check right after the
-; target and before that check's first PHP (a PHP would overwrite the slot).
+; Optional per-case stack side-effect check.
 ; slot: $0100+SP while the target runs, armed with SFX_CANARY beforehand.
-; SFX_CHECK compares N/Z with the expected status by branches, then requires
-; DEC slot (INC slot in a file that defines SFX_USE_INC) to give zero. Only
-; N/Z and the slot change; afterwards N=0 and Z=1, so a following PHP check
-; compares the status with ((status & $7D) + $02). No JSR, PLP or saved state.
-; SFX_USE_INC is for the DEC test, which must not rely on DEC to check itself.
-; Limitation: only a write of a value other than SFX_CANARY is detected. A
-; stray push of a register that holds the canary ($01, or $FF with
-; SFX_USE_INC) at that point leaves the slot unchanged and is not detected.
+; SFX_CHECK runs after the target and before the first later stack write
+; (such as the check's own PHP, which would overwrite the slot). Code between
+; the target and the check (such as path code after a branch) must neither
+; write the stack nor change N/Z. SFX_CHECK compares N/Z with the expected
+; status by branches, then requires DEC slot to give zero. Only N/Z and the
+; slot change; afterwards N=0 and Z=1, so a following PHP check compares the
+; status with ((status & $7D) + $02). No PLP or saved state.
+; A test that cannot use SFX_CHECK as written (for example, because the check
+; would use the instruction under test) defines a local macro with the same
+; contract in its own file.
+; Limitation: only a write of a value other than the canary is detected. A
+; stray push of a register that holds the canary at that point leaves the
+; slot unchanged and is not detected.
 ; ---------------------------------------------------------------------------
-.ifndef SFX_USE_INC
 SFX_CANARY = $01 ; DEC gives zero
-.else
-SFX_CANARY = $FF ; INC gives zero
-.endif
 
 .macro SFX_ARM slot
     lda #SFX_CANARY
     sta slot
 .endmacro
 
-; Slot only, for checks whose N/Z are verified elsewhere.
-.macro SFX_SLOT slot
-    .local ok
-    .ifndef SFX_USE_INC
-    dec slot
-    .else
-    inc slot
-    .endif
-    beq ok
-    jmp fail
-ok:
+; Arm $01FF, then record the case: for targets that run with SP=$FF.
+; A and N/Z end as after TEST_CASE alone.
+.macro SFX_TEST_CASE number
+    SFX_ARM $01FF
+    TEST_CASE number
 .endmacro
 
 .macro SFX_CHECK slot, status
     .local bad, ok
     .if status & $80
-        bpl bad
+    bpl bad
     .else
-        bmi bad
+    bmi bad
     .endif
     .if status & $02
-        bne bad
+    bne bad
     .else
-        beq bad
+    beq bad
     .endif
-    .ifndef SFX_USE_INC
     dec slot
-    .else
-    inc slot
-    .endif
     beq ok
 bad:
     jmp fail
